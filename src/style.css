@@ -1,6 +1,6 @@
 .page { background: #101216; color: #f2f4f6; font-feature-settings: "tnum"; }
 .top { padding: 13px 25px; background: #16181e; border-bottom: 1px solid #292c34; }
-.brand { font-size: 24px; font-weight: 800; margin-right: 34px; letter-spacing: -0.8px; }
+.brand { font-size: 24px; font-weight: 800; margin-right: 16px; letter-spacing: -0.8px; }
 .status { color: #76e3c0; font-size: 13px; }
 button { border-radius: 10px; background: transparent; box-shadow:none; color: #afb4c1; padding: 8px 14px; font-weight:600; }
 button:hover { background: #282c35; color:white; }
@@ -9,7 +9,7 @@ button.selected { background: #2e343e; color: #fff; }
 .side { padding: 28px 13px 0; background: #16181e; border-right: 1px solid #292c34; }
 .eyebrow,.kicker { font-size: 11px; letter-spacing: 1.5px; color: #9ca4b5; font-weight: bold; }
 .eyebrow { margin: 0 12px 9px; }
-.tile { padding: 15px 12px; border-radius: 13px; }
+.tile { padding: 11px 12px; border-radius: 13px; }
 .tile.selected { background: #252933; box-shadow: inset 3px 0 currentColor; }
 .metric0.selected { color: #3dd9bf; }
 .metric1.selected { color: #b394ff; }

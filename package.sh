@@ -21,7 +21,7 @@ Version: $version
 Architecture: $arch
 Maintainer: Khairul-2000 <85776185+Khairul-2000@users.noreply.github.com>
 Homepage: https://github.com/Khairul-2000/pulse-guard
-Depends: libc6 (>= 2.39), libgcc-s1, libgtk-4-1 (>= 4.14), libadwaita-1-0 (>= 1.5), libcairo2, libglib2.0-0t64, libdbusmenu-glib4, coreutils
+Depends: libc6 (>= 2.39), libgcc-s1, libgtk-4-1 (>= 4.14), libadwaita-1-0 (>= 1.5), libcairo2, libglib2.0-0t64, libdbusmenu-glib4, coreutils, curl, jq, pkexec, ca-certificates, wmctrl
 Recommends: libnotify-bin
 Conflicts: pulse-monitor (<< 0.5.0)
 Replaces: pulse-monitor (<< 0.5.0)

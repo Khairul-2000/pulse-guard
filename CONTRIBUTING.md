@@ -7,7 +7,7 @@ Issues, documentation fixes and small pull requests are welcome. Hardware covera
 Fork the repository, clone your fork and create a branch. On Ubuntu 24.04 install the toolchain and runtime libraries.
 
 ```sh
-sudo apt install cargo rustc rustfmt build-essential libgtk-4-1 libadwaita-1-0 libdbusmenu-glib4 libglib2.0-0t64 libcairo2 libnotify-bin desktop-file-utils
+sudo apt install cargo rustc rustfmt build-essential libgtk-4-1 libadwaita-1-0 libdbusmenu-glib4 libglib2.0-0t64 libcairo2 libnotify-bin desktop-file-utils curl jq pkexec ca-certificates wmctrl
 cargo fmt --check
 cargo test --locked --offline
 cargo run --locked --offline -- --snapshot

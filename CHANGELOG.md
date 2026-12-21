@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 · Public beta
+
+- Opt-in daily GitHub release checks and manual checks, including published betas.
+- Update notices, package integrity checks and user-authorized APT installation.
+- X11 memory relief with explicit window review, identity checks and normal close requests.
+- Desktop alert actions for opening the relevant screen where supported.
+
 ## 0.5.0 · First public beta
 
 - Unified the Ubuntu package, desktop launcher and Rust executable under Pulse Guard.

@@ -2,19 +2,19 @@
 
 **A Linux desktop monitor that warns about resource pressure and helps you investigate recent slowdowns.**
 
-[Download v0.5.0 beta](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.5.0) · [Report a bug](https://github.com/Khairul-2000/pulse-guard/issues/new/choose) · [Contribute](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
+[Download v0.6.0 beta](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.6.0) · [Report a bug](https://github.com/Khairul-2000/pulse-guard/issues/new/choose) · [Contribute](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
 
-Pulse Guard combines live resource graphs, five minutes of in-memory history and local desktop alerts. It uses Linux pressure measurements and short-term trends. It never closes applications, reads browser tabs or uploads telemetry.
+Pulse Guard combines live resource graphs, five minutes of in-memory history and local desktop alerts. It uses Linux pressure measurements and short-term trends. It never closes a window automatically. Window review reads local X11 titles only when requested. No telemetry is uploaded.
 
 ![CPU history and logical processor graphs in Pulse Guard](docs/performance.png)
 
 ## Install on Ubuntu 24.04 LTS
 
-This public beta targets **64-bit x86 Ubuntu desktop**. Download `pulse-guard_0.5.0_amd64.deb` and `SHA256SUMS` from the same [GitHub release](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.5.0). In the download directory, run
+This public beta targets **64-bit x86 Ubuntu desktop**. Download `pulse-guard_0.6.0_amd64.deb` and `SHA256SUMS` from the same [GitHub release](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.6.0). In the download directory, run
 
 ```sh
 sha256sum -c SHA256SUMS
-sudo apt install ./pulse-guard_0.5.0_amd64.deb
+sudo apt install ./pulse-guard_0.6.0_amd64.deb
 pulse-guard
 ```
 
@@ -22,7 +22,20 @@ Continue only if the checksum reports OK. The checksum checks file integrity. Th
 
 **Upgrading from 0.4.x** — Quit the old monitor from the tray first. APT will replace the old pulse-monitor package. The compatibility link at `/usr/bin/pulse-monitor` keeps existing package-based startup entries working. If you used a standalone copy, disable its startup before switching and turn it on again in the new app. Remove any old personal launcher that you created.
 
-**Updates** — Follow releases on GitHub for new versions. No automatic network checks run on your desktop. To uninstall, disable Start at login, quit and run `sudo apt remove pulse-guard`.
+**Upgrading from 0.5.0** — Quit the old tray app and install this package once. Future versions can be installed from **Updates**. To uninstall, disable Start at login, quit and run `sudo apt remove pulse-guard`.
+
+## Updates
+
+- **Check now** contacts the public GitHub Releases API. **Daily** is opt-in and works while the window is hidden. Checks include betas in the latest 30 releases. Failed checks retry after an hour when enabled. Preferences and the last notified version live in the XDG configuration directory under `pulse-guard/updates`.
+- A new compatible release triggers a notification. Open **Updates**, read the release notes and select **Install** to download the package. Pulse Guard checks the GitHub asset digest and Debian package name, version and architecture. This relies on trust in this GitHub repository. There is no independent signing key.
+- Ubuntu requests administrator approval through PolicyKit for APT. The monitor itself stays unprivileged. No unattended installs. **Restart now** clears in-memory graphs and activates the installed binary.
+- GitHub sees normal network request metadata, including the client IP address. Process information and hardware readings are never included.
+
+## Memory relief
+
+On X11, a memory alert can take you to **Review windows** if your notification server supports actions. Or choose **Memory relief** in the sidebar. Review the five highest-RSS eligible windows and save your work before using **Request close**. This asks the window manager to close one window. It never sends a kill signal. The app may ignore the request, prompt to save or exit immediately. Closing a browser window may close multiple tabs.
+
+The list uses process memory, which can be shared across windows. It cannot measure recoverable memory or identify idle tabs. Window titles and process IDs are rechecked before a request. On Wayland use **Processes** to identify large applications and close them yourself.
 
 ## Try it in a minute
 
@@ -50,7 +63,7 @@ Continue only if the checksum reports OK. The checksum checks file integrity. Th
 
 ## Build and test
 
-Use Ubuntu 24.04 with cargo, rustc 1.75+, build-essential, libgtk-4-1, libadwaita-1-0, libglib2.0-0t64, libdbusmenu-glib4, libcairo2 and coreutils. Install rustfmt for formatting. No Cargo registry download is required.
+Use Ubuntu 24.04 with cargo, rustc 1.75+, build-essential, libgtk-4-1, libadwaita-1-0, libglib2.0-0t64, libdbusmenu-glib4, libcairo2, coreutils, curl, jq, pkexec, ca-certificates and wmctrl. Install rustfmt for formatting. No Cargo registry download is required.
 
 ```sh
 cargo test --offline

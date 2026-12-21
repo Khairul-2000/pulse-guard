@@ -1,3 +1,5 @@
+#[path = "controls.rs"]
+mod controls;
 #[path = "dashboard.rs"]
 mod dashboard;
 #[path = "tray.rs"]
@@ -16,6 +18,7 @@ type P = *mut c_void;
 type Str = *const i8;
 extern "C" {
     fn adw_init();
+    fn gtk_widget_set_sensitive(w: P, value: i32);
     fn gtk_widget_get_visible(w: P) -> i32;
     fn gtk_widget_set_valign(w: P, v: i32);
     fn gtk_button_set_label(w: P, s: Str);
@@ -185,7 +188,8 @@ struct Ui {
     tools: P,
     search: P,
     body: P,
-    tabs: [P; 4],
+    tabs: [P; 6],
+    controls: controls::Controls,
     dash: dashboard::Dashboard,
     heading: P,
     pages: [P; 2],
@@ -274,7 +278,20 @@ impl Ui {
             active(self.tabs[i], self.view == i)
         }
         gtk_widget_set_visible(self.performance, (self.view == 0) as i32);
-        active(self.tabs[3], self.view == 3);
+        for i in 3..6 {
+            active(self.tabs[i], self.view == i)
+        }
+        gtk_widget_set_visible(self.controls.panel, (self.view == 4) as i32);
+        gtk_widget_set_visible(self.controls.windows, (self.view == 5) as i32);
+        gtk_button_set_label(
+            self.tabs[4],
+            c(if self.controls.updates.offer.is_some() {
+                "Updates  •"
+            } else {
+                "Updates"
+            })
+            .as_ptr(),
+        );
         gtk_button_set_label(
             self.tabs[3],
             c(if self.dash.guard.score >= 50 {
@@ -296,6 +313,9 @@ impl Ui {
             "Live"
         };
         set(self.status, &format!("{state}   ·   {}", stamp(f)));
+        if self.view >= 4 {
+            return;
+        }
         if self.view == 3 {
             self.dash.refresh();
             return;
@@ -405,6 +425,7 @@ impl Ui {
 // Keep tray startup independent of GTK. Transfer the live state into the
 // dashboard on first open, preserving alerts, history and trend baselines.
 struct Session {
+    updates: crate::updates::Updates,
     bus: P,
     main_loop: P,
     ui: P,
@@ -415,8 +436,20 @@ struct Session {
 use std::sync::atomic::{AtomicBool, Ordering};
 static HIDDEN: AtomicBool = AtomicBool::new(true);
 unsafe extern "C" fn tick(data: P) -> i32 {
+    let page = crate::guard::NOTIFICATION_VIEW.swap(0, Ordering::Relaxed);
+    if page != 0 {
+        show(data);
+        let ui = &mut *((*(data as *const Session)).ui as *mut Ui);
+        ui.view = page;
+        if page == 5 {
+            ui.controls
+                .refresh_windows(ui.history.0.back().map_or(&[][..], |f| f.tasks.as_slice()));
+        }
+        ui.render();
+    }
     let session = &mut *(data as *mut Session);
     if session.ui.is_null() {
+        session.updates.poll();
         while let Ok(f) = session.rx.try_recv() {
             session.guard.update(&f, &stamp(&f));
             session.history.push(f);
@@ -424,7 +457,10 @@ unsafe extern "C" fn tick(data: P) -> i32 {
         return 1;
     }
     let u = &mut *(session.ui as *mut Ui);
-    let mut changed = false;
+    let mut changed = u.controls.updates.poll();
+    if changed {
+        u.controls.render()
+    }
     while let Ok(f) = session.rx.try_recv() {
         u.dash.guard.update(&f, &stamp(&f));
         u.history.push(f);
@@ -443,6 +479,10 @@ unsafe extern "C" fn tick(data: P) -> i32 {
 }
 unsafe extern "C" fn action(w: P, data: P) {
     let u = &mut *(data as *mut Ui);
+    let tasks = u.history.0.back().map_or(&[][..], |f| f.tasks.as_slice());
+    if u.controls.clicked(w, tasks) {
+        return;
+    }
     if w == u.pages[0] {
         u.page = u.page.saturating_sub(1)
     } else if w == u.pages[1] {
@@ -494,7 +534,10 @@ unsafe extern "C" fn action(w: P, data: P) {
         u.sort = i
     }
     if let Some(i) = u.tabs.iter().position(|x| *x == w) {
-        if i == 3 {
+        if i == 5 {
+            u.controls.refresh_windows(tasks)
+        }
+        if i >= 3 {
             u.chosen = None
         }
         u.view = i
@@ -711,6 +754,7 @@ pub fn run() {
             }
         });
         let data = Box::into_raw(Box::new(Session {
+            updates: crate::updates::Updates::load(),
             bus,
             main_loop,
             ui: nil(),
@@ -748,7 +792,7 @@ unsafe fn build(session: &mut Session) -> P {
     gtk_box_append(head, logo);
     gtk_drawing_area_set_draw_func(logo, brand, nil(), nil());
     label(head, "Pulse Guard", "brand");
-    let tabs = ["Performance", "Processes", "Hardware", "Guard"].map(|s| button(head, s));
+    let top = ["Performance", "Processes", "Hardware", "Guard", "Updates"].map(|s| button(head, s));
     let filler = label(head, "", "caption");
     gtk_widget_set_hexpand(filler, 1);
     let status = label(head, "Sampling…", "status");
@@ -778,7 +822,15 @@ unsafe fn build(session: &mut Session) -> P {
         numbers[i] = label(text, "—", "small");
         gtk_widget_set_size_request(numbers[i], 108, -1);
     }
-    let foot = label(side, "0.5.0 beta   ·   Close to tray", "foot");
+    let foot = label(
+        side,
+        &format!("v{}    ·    Close to tray", crate::updates::VERSION),
+        "foot",
+    );
+    let relief = button(side, "Memory relief");
+    class(relief, "quiet");
+    let tabs = [top[0], top[1], top[2], top[3], top[4], relief];
+    let controls = controls::Controls::build(content, std::mem::take(&mut session.updates));
     gtk_widget_set_vexpand(foot, 1);
     let startup = button(side, "Start at login");
     startup_label(startup, crate::startup::enabled());
@@ -892,10 +944,12 @@ unsafe fn build(session: &mut Session) -> P {
         search,
         body,
         tabs,
+        controls,
         heading,
         pages,
         page: 0,
     })) as P;
+    (*(data as *const Ui)).controls.connect_all(data);
     for w in cards
         .into_iter()
         .chain(sorts)

@@ -330,28 +330,55 @@ impl Guard {
             } else {
                 self.advice.clone()
             };
-            self.alert_failed =
-                notify(&format!("{}  ·  {}", level(self.score), self.reason), &body).is_err();
+            self.alert_failed = notify_action(
+                &format!("{}  ·  {}", level(self.score), self.reason),
+                &body,
+                if self.focus == 0 && std::env::var("XDG_SESSION_TYPE").as_deref() == Ok("x11") {
+                    5
+                } else {
+                    3
+                },
+            )
+            .is_err();
         }
     }
 }
+pub static NOTIFICATION_VIEW: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
 pub fn notify(title: &str, body: &str) -> std::io::Result<()> {
-    let mut child = Command::new("/usr/bin/notify-send")
-        .args([
-            "-a",
-            "Pulse Guard",
-            "-i",
-            "utilities-system-monitor",
-            "-t",
-            "10000",
-            "--",
-            title,
-            body,
-        ])
+    notify_action(title, body, 0)
+}
+pub fn notify_action(title: &str, body: &str, view: usize) -> std::io::Result<()> {
+    let mut cmd = Command::new("/usr/bin/notify-send");
+    cmd.args([
+        "-a",
+        "Pulse Guard",
+        "-i",
+        "utilities-system-monitor",
+        "-t",
+        "10000",
+    ]);
+    if view != 0 {
+        cmd.args([
+            "-A",
+            match view {
+                5 => "open=Review windows",
+                4 => "open=View update",
+                _ => "open=Open Guard",
+            },
+        ]);
+    }
+    let child = cmd
+        .args(["--", title, body])
+        .stdout(std::process::Stdio::piped())
         .spawn()?;
     std::thread::spawn(move || {
-        if !child.wait().is_ok_and(|e| e.success()) {
-            eprintln!("Desktop notification could not be delivered");
+        if let Ok(out) = child.wait_with_output() {
+            if out.status.success() && out.stdout == b"open\n" {
+                NOTIFICATION_VIEW.store(view, std::sync::atomic::Ordering::Relaxed)
+            } else if !out.status.success() {
+                eprintln!("Desktop notification could not be delivered")
+            }
         }
     });
     Ok(())
