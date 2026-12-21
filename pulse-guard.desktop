@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Pulse Guard
+GenericName=Pulse Monitor
+Comment=Monitor hardware, processes and system pressure
+Keywords=Pulse;PulseGuard;Pulse Monitor;Guard;Performance;System Monitor;Task Manager;CPU;Memory;GPU;
+Exec=pulse-guard
+Icon=pulse-guard
+StartupWMClass=pulse-guard
+Categories=System;Monitor;
+Terminal=false

@@ -1,0 +1,7 @@
+/target/
+/dist/
+*.deb
+*.log
+.env
+.idea/
+.vscode/

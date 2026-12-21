@@ -1,0 +1,51 @@
+.page { background: #101216; color: #f2f4f6; font-feature-settings: "tnum"; }
+.top { padding: 13px 25px; background: #16181e; border-bottom: 1px solid #292c34; }
+.brand { font-size: 24px; font-weight: 800; margin-right: 34px; letter-spacing: -0.8px; }
+.status { color: #76e3c0; font-size: 13px; }
+button { border-radius: 10px; background: transparent; box-shadow:none; color: #afb4c1; padding: 8px 14px; font-weight:600; }
+button:hover { background: #282c35; color:white; }
+button.selected { background: #2e343e; color: #fff; }
+.top button.selected { color: #80eed0; background:#203732; }
+.side { padding: 28px 13px 0; background: #16181e; border-right: 1px solid #292c34; }
+.eyebrow,.kicker { font-size: 11px; letter-spacing: 1.5px; color: #9ca4b5; font-weight: bold; }
+.eyebrow { margin: 0 12px 9px; }
+.tile { padding: 15px 12px; border-radius: 13px; }
+.tile.selected { background: #252933; box-shadow: inset 3px 0 currentColor; }
+.metric0.selected { color: #3dd9bf; }
+.metric1.selected { color: #b394ff; }
+.metric2.selected { color: #ffb352; }
+.metric3.selected { color: #52b5ff; }
+.metric4.selected { color: #ff7da6; }
+.resource { font-size: 15px; font-weight: 650; color:#e7e9ef; }
+.small,.model,.foot,.logline { color: #acb3c2; font-size: 13px; font-weight: normal; }
+.foot { margin-left: 12px; font-size: 12px; }
+.main { padding: 24px 29px; }
+.titlebig { font-size: 29px; font-weight: 750; letter-spacing: -0.6px; }
+.model { font-size: 14px; }
+.plot,.panel,.fact,.activity,.suggest { background: #1b1e25; border-radius: 15px; border: 1px solid #2a2e38; }
+.plot { padding: 14px 18px; }
+.reading { font-size: 21px; font-weight: 650; }
+.fact { padding: 14px 16px; }
+.factval,.number { font-size: 18px; font-weight: 700; letter-spacing: -0.4px; }
+.table { font-family: monospace; font-size: 13px; padding: 14px; line-height: 1.8; }
+.hero { background-image: linear-gradient(110deg,#18342f,#19272a 48%,#1b2028); border-radius: 17px; border:1px solid #2e4945; padding: 16px 24px; }
+.hero .kicker { color:#8de4ce; }
+.headline { font-size: 27px; font-weight: 750; letter-spacing:-0.6px; }
+.sub,.suggestion { font-size: 15px; font-weight: 550; }
+.badge { font-size: 12px; font-weight: bold; color:#b7bfce; }
+.ok {color:#66deb9;}
+.warn {color:#ffc167;}
+.danger {color:#ff858e;}
+.suggest,.activity {padding: 16px 20px;}
+.suggest .kicker {color:#b8a6ff;}
+button.primary {background:#81e7c5; color:#10251f; padding: 9px 20px;}
+button.primary:hover {background:#aaf5db;}
+button.switch {background:#273e38; color:#8ae9cb;}
+button.quiet {border:1px solid #363a45;}
+.logline {color:#bdc5d2;}
+button.switch.muted { background:#33353e; color:#c2c6d1; }
+.side { padding-bottom: 14px; }
+.side button.quit { color: #bac3d2; font-size: 13px; }
+.side button.quit:hover { background: #432832; color: #ffacb1; }
+.side .foot { margin-left: 0; padding-left: 14px; }
+.side button.selected:not(.tile) { background:#203732; color:#80eed0; }
