@@ -139,7 +139,14 @@ impl Dashboard {
         }
         gtk_button_set_label(
             self.alert,
-            c(if g.muted { "Alerts off" } else { "Alerts on" }).as_ptr(),
+            c(if g.muted {
+                "Alerts off"
+            } else if g.quiet {
+                "Critical only"
+            } else {
+                "Alerts on"
+            })
+            .as_ptr(),
         );
         gtk_button_set_label(
             self.test,

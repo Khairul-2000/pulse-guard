@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1 · Settings and custom rules
+
+- Configure sustained CPU, memory, GPU memory and temperature warnings in **Settings**. Custom rules start off and complement the existing pressure alerts.
+- Add per-app memory limits such as `chrome=6` in GiB, exclude processes or quiet noncritical resource alerts during games.
+- Adjust notification cooldowns, memory forecasts and background sampling. Choose **Apply changes** to save locally. No rule closes apps.
+
 ## 0.6.0 · Public beta
 
 - Opt-in daily GitHub release checks and manual checks, including published betas.

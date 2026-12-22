@@ -4,9 +4,9 @@ pub struct Sensors {
     pub load: Option<f64>,
     pub vram: Option<f64>,
     pub capacity: Option<f64>,
-    pub temperature: String,
+    pub temperature: Option<f64>,
     pub watts: String,
-    pub cpu: String,
+    pub cpu: Option<f64>,
     pub drive: String,
     pub disk_temp: String,
     pub root: String,
@@ -55,9 +55,7 @@ fn nvidia(id: &str, data: &mut Sensors) -> String {
                     data.load = number(f[1]);
                     data.vram = number(f[2]).map(|n| n * 1048576.);
                     data.capacity = number(f[3]).map(|n| n * 1048576.);
-                    data.temperature = number(f[4])
-                        .map(|v| format!("{v:.1} °C"))
-                        .unwrap_or_default();
+                    data.temperature = number(f[4]);
                     data.watts = f[5].into();
                 }
                 return format!(
@@ -164,7 +162,7 @@ pub fn report() -> (String, Sensors) {
                 if let Some(title) = name {
                     let temp = format!("{:.1} °C", n as f64 / 1000.);
                     if title == "CPU" {
-                        data.cpu = temp
+                        data.cpu = Some(n as f64 / 1000.)
                     } else if data.drive.is_empty() {
                         data.disk_temp = temp;
                         data.drive = model.clone();

@@ -67,11 +67,11 @@ impl Trend {
         Some(median)
     }
 }
-fn forecast(available: f64, total: f64, loss: Value) -> Value {
+fn forecast(available: f64, total: f64, loss: Value, horizon: u64) -> Value {
     let reserve = (total * 0.07).max(256. * MIB);
     let speed = loss.filter(|s| *s > 2. * MIB)?;
     let seconds = (available - reserve) / speed;
-    (seconds > 0. && seconds <= 180.).then_some(seconds)
+    (seconds > 0. && seconds <= horizon as f64 * 60.).then_some(seconds)
 }
 fn severity(ram: Value, psi: [Value; 3], cpu: Value, gpu: Value, eta: Value) -> [u8; 4] {
     let [mem, queue, io] = psi.map(|v| v.unwrap_or_default());
@@ -122,7 +122,7 @@ struct Gate {
     sent: bool,
 }
 impl Gate {
-    fn check(&mut self, t: Instant, n: u8, enabled: bool) -> bool {
+    fn check(&mut self, t: Instant, n: u8, enabled: bool, cooldown: u64) -> bool {
         if n < 70 {
             self.since = None;
             if n < 50 {
@@ -138,7 +138,9 @@ impl Gate {
         if (t - *self.since.get_or_insert(t)).as_secs() < 10
             || !enabled
             || self.sent
-            || self.last.is_some_and(|prev| (t - prev).as_secs() < 300)
+            || self
+                .last
+                .is_some_and(|prev| (t - prev).as_secs() < cooldown * 60)
         {
             return false;
         }
@@ -148,9 +150,14 @@ impl Gate {
     }
 }
 type Usage = HashMap<(u32, u64), f64>;
-fn growth(tasks: &[Task], base: &Usage) -> Option<(String, f64)> {
+fn growth(
+    tasks: &[Task],
+    base: &Usage,
+    settings: &crate::settings::Settings,
+) -> Option<(String, f64)> {
     tasks
         .iter()
+        .filter(|p| !settings.ignores(&p.name))
         .filter_map(|p| Some((p.name.clone(), p.values[1]? - base.get(&(p.pid, p.start))?)))
         .filter(|(_, delta)| *delta > 64. * MIB)
         .max_by(|a, b| a.1.total_cmp(&b.1))
@@ -160,6 +167,10 @@ pub struct Guard {
     trend: Trend,
     base: VecDeque<(Instant, Usage)>,
     gate: Gate,
+    pub settings: crate::settings::Settings,
+    pub invalid_settings: bool,
+    pub quiet: bool,
+    rules: crate::settings::Monitor,
     pub score: u8,
     pub scores: [u8; 4],
     pub reason: String,
@@ -175,9 +186,22 @@ pub struct Guard {
     pub alert_failed: bool,
 }
 impl Guard {
+    pub fn configure(&mut self, settings: crate::settings::Settings) {
+        settings.activate();
+        if self.settings.rules != settings.rules
+            || self.settings.apps != settings.apps
+            || self.settings.app_seconds != settings.app_seconds
+            || self.settings.excluded != settings.excluded
+        {
+            self.rules = Default::default();
+        }
+        self.invalid_settings = false;
+        self.settings = settings;
+    }
     pub fn update(&mut self, f: &Frame, time: &str) {
         let t = f.at;
         if f.gap {
+            self.rules.gap();
             self.base.clear();
             self.trend.0.clear();
             self.gate.since = None;
@@ -191,7 +215,9 @@ impl Guard {
         let eta = if below && loss.is_some_and(|n| n > 2. * MIB) {
             Some(0.)
         } else {
-            available.zip(total).and_then(|(a, b)| forecast(a, b, loss))
+            available
+                .zip(total)
+                .and_then(|(a, b)| forecast(a, b, loss, self.settings.horizon))
         };
         self.trend_text = match (available, eta, loss) {
             (None, _, _) => "Memory data unavailable".into(),
@@ -238,10 +264,11 @@ impl Guard {
         }
         let (start, base) = self.base.front().unwrap();
         let age = (t - *start).as_secs();
-        let rising = growth(&f.tasks, base);
+        let rising = growth(&f.tasks, base, &self.settings);
         let top = |k: usize| {
             f.tasks
                 .iter()
+                .filter(|p| !self.settings.ignores(&p.name))
                 .filter(|p| p.values[k].is_some_and(|x| x > 0.))
                 .max_by(|a, b| a.values[k].partial_cmp(&b.values[k]).unwrap())
                 .map(|p| p.name.clone())
@@ -324,13 +351,61 @@ impl Guard {
             self.events.truncate(20);
             self.prev = Some(class);
         }
-        if self.gate.check(t, self.score, !self.muted) {
+        self.quiet = self.settings.silent(&f.tasks);
+        let alerts = self.rules.check(
+            &self.settings,
+            t,
+            [
+                f.values[0],
+                f.values[1],
+                gpu,
+                f.temperatures[0],
+                f.temperatures[1],
+            ],
+            f.fresh_sensors,
+            &f.tasks,
+            self.quiet,
+            self.muted,
+        );
+        if !alerts.is_empty() {
+            let critical = alerts.iter().any(|a| a.0);
+            let messages: Vec<_> = alerts
+                .into_iter()
+                .map(|(urgent, msg)| {
+                    let msg = if urgent {
+                        format!("Critical · {msg}")
+                    } else {
+                        msg
+                    };
+                    self.events.push_front(format!("{time}     {msg}"));
+                    msg
+                })
+                .collect();
+            self.events.truncate(20);
+            self.alert_failed = send(
+                if critical {
+                    "Critical · Custom rules"
+                } else {
+                    "Pulse Guard · Custom rules"
+                },
+                &messages.join("\n"),
+                3,
+                critical,
+            )
+            .is_err();
+        }
+        if self.gate.check(
+            t,
+            self.score,
+            !self.muted && (!self.quiet || self.score >= 90),
+            self.settings.cooldown,
+        ) {
             let body = if self.focus == 0 && eta.is_some() {
                 format!("{} {}", self.trend_text, self.advice)
             } else {
                 self.advice.clone()
             };
-            self.alert_failed = notify_action(
+            self.alert_failed = send(
                 &format!("{}  ·  {}", level(self.score), self.reason),
                 &body,
                 if self.focus == 0 && std::env::var("XDG_SESSION_TYPE").as_deref() == Ok("x11") {
@@ -338,6 +413,7 @@ impl Guard {
                 } else {
                     3
                 },
+                self.score >= 90,
             )
             .is_err();
         }
@@ -349,7 +425,13 @@ pub fn notify(title: &str, body: &str) -> std::io::Result<()> {
     notify_action(title, body, 0)
 }
 pub fn notify_action(title: &str, body: &str, view: usize) -> std::io::Result<()> {
+    send(title, body, view, false)
+}
+fn send(title: &str, body: &str, view: usize, critical: bool) -> std::io::Result<()> {
     let mut cmd = Command::new("/usr/bin/notify-send");
+    if critical {
+        cmd.args(["-u", "critical"]);
+    }
     cmd.args([
         "-a",
         "Pulse Guard",
@@ -409,7 +491,7 @@ mod tests {
             )
         }
         assert_eq!(loss, Some(20. * MIB));
-        assert!((forecast(2000. * MIB, 16000. * MIB, loss).unwrap() - 44.).abs() < 0.01);
+        assert!((forecast(2000. * MIB, 16000. * MIB, loss, 3).unwrap() - 44.).abs() < 0.01);
     }
     #[test]
     fn one_drop_is_not_a_trend() {
@@ -418,7 +500,7 @@ mod tests {
         for i in 0..=12 {
             let v = if i >= 4 { 1000. } else { 3000. };
             let lost = trend.add(t + Duration::from_secs(i * 5), v * MIB);
-            assert_eq!(forecast(v * MIB, 12000. * MIB, lost), None)
+            assert_eq!(forecast(v * MIB, 12000. * MIB, lost, 3), None)
         }
     }
     #[test]
@@ -433,7 +515,7 @@ mod tests {
     fn sustained_alert_and_recovery() {
         let mut gate = Gate::default();
         let start = Instant::now();
-        let mut tick = |s, n, on| gate.check(start + Duration::from_secs(s), n, on);
+        let mut tick = |s, n, on| gate.check(start + Duration::from_secs(s), n, on, 5);
         assert!(!tick(0, 80, true));
         assert!(!tick(8, 10, true));
         assert!(!tick(9, 80, true));
@@ -455,7 +537,12 @@ mod tests {
             name: "test".into(),
             values: [None, Some(300. * MIB), None],
         };
-        assert!(growth(&[t.clone()], &HashMap::from([((3, 1), 0.)])).is_none());
-        assert!(growth(&[t], &HashMap::from([((3, 2), 0.)])).is_some())
+        assert!(growth(
+            &[t.clone()],
+            &HashMap::from([((3, 1), 0.)]),
+            &Default::default()
+        )
+        .is_none());
+        assert!(growth(&[t], &HashMap::from([((3, 2), 0.)]), &Default::default()).is_some())
     }
 }

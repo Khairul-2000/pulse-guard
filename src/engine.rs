@@ -168,6 +168,8 @@ pub struct Frame {
 
     pub tasks: Vec<Task>,
     pub gap: bool,
+    pub temperatures: [Value; 2],
+    pub fresh_sensors: bool,
     pub psi: [Value; 3],
 }
 impl Frame {
@@ -320,10 +322,10 @@ impl Sampler {
         let (rd, wr) = traffic(&r.disk, &old.disk, dt, false, &mut devices);
         devices += "\nNETWORK     Receive / Send\n";
         let (rx, tx) = traffic(&r.net, &old.net, dt, true, &mut devices);
-        if self
+        let fresh_sensors = self
             .updated
-            .map_or(true, |t| (at - t).as_secs() >= if hidden { 20 } else { 3 })
-        {
+            .map_or(true, |t| (at - t).as_secs() >= if hidden { 20 } else { 3 });
+        if fresh_sensors {
             self.hardware = crate::hardware::report();
             self.updated = Some(at)
         }
@@ -418,7 +420,10 @@ impl Sampler {
                 clock,
                 cores.len().to_string(),
                 tasks.len().to_string(),
-                sensors.cpu.clone(),
+                sensors
+                    .cpu
+                    .map(|v| format!("{v:.1} °C"))
+                    .unwrap_or_default(),
             ],
             [
                 size(ram),
@@ -451,7 +456,10 @@ impl Sampler {
                 (r.net.len() - physical.len()).to_string(),
             ],
             [
-                sensors.temperature.clone(),
+                sensors
+                    .temperature
+                    .map(|v| format!("{v:.1} °C"))
+                    .unwrap_or_default(),
                 sensors.watts.clone(),
                 size(sensors.capacity),
                 size(sensors.capacity.zip(sensors.vram).map(|(t, u)| t - u)),
@@ -472,6 +480,8 @@ impl Sampler {
 
             tasks,
             gap,
+            fresh_sensors,
+            temperatures: [sensors.cpu, sensors.temperature],
             psi: ["memory", "cpu", "io"]
                 .map(|k| crate::guard::pressure(&read(format!("/proc/pressure/{k}")))),
         }
@@ -529,6 +539,8 @@ mod tests {
             devices: String::new(),
 
             gap: false,
+            fresh_sensors: false,
+            temperatures: [None; 2],
             psi: [None; 3],
             tasks: (0..50)
                 .map(|pid| Task {

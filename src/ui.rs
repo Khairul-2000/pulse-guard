@@ -2,6 +2,8 @@
 mod controls;
 #[path = "dashboard.rs"]
 mod dashboard;
+#[path = "preferences.rs"]
+mod preferences;
 #[path = "tray.rs"]
 mod tray;
 // Bind only the GTK 4, Libadwaita, GLib and Cairo functions used by this window.
@@ -188,7 +190,8 @@ struct Ui {
     tools: P,
     search: P,
     body: P,
-    tabs: [P; 6],
+    tabs: [P; 7],
+    preferences: preferences::Preferences,
     controls: controls::Controls,
     dash: dashboard::Dashboard,
     heading: P,
@@ -278,7 +281,8 @@ impl Ui {
             active(self.tabs[i], self.view == i)
         }
         gtk_widget_set_visible(self.performance, (self.view == 0) as i32);
-        for i in 3..6 {
+        gtk_widget_set_visible(self.preferences.panel, (self.view == 6) as i32);
+        for i in 3..self.tabs.len() {
             active(self.tabs[i], self.view == i)
         }
         gtk_widget_set_visible(self.controls.panel, (self.view == 4) as i32);
@@ -480,7 +484,7 @@ unsafe extern "C" fn tick(data: P) -> i32 {
 unsafe extern "C" fn action(w: P, data: P) {
     let u = &mut *(data as *mut Ui);
     let tasks = u.history.0.back().map_or(&[][..], |f| f.tasks.as_slice());
-    if u.controls.clicked(w, tasks) {
+    if u.preferences.clicked(w, &mut u.dash.guard) || u.controls.clicked(w, tasks) {
         return;
     }
     if w == u.pages[0] {
@@ -740,6 +744,12 @@ pub fn run() {
         };
         let main_loop = g_main_loop_new(nil(), 0);
         let (tx, rx) = mpsc::sync_channel(3);
+        let mut guard = crate::guard::Guard::default();
+        if let Some(settings) = crate::settings::Settings::load() {
+            guard.configure(settings)
+        } else {
+            guard.invalid_settings = true
+        }
         HIDDEN.store(background && !bus.is_null(), Ordering::Relaxed);
         thread::spawn(move || {
             let mut sampler = Sampler::new();
@@ -749,7 +759,11 @@ pub fn run() {
                 if tx.send(sampler.sample_mode(hidden)).is_err() {
                     break;
                 }
-                let interval = Duration::from_millis(if hidden { 2500 } else { 1000 });
+                let interval = Duration::from_millis(if hidden {
+                    crate::settings::INTERVAL.load(Ordering::Relaxed)
+                } else {
+                    1000
+                });
                 thread::sleep(interval.saturating_sub(now.elapsed()));
             }
         });
@@ -760,7 +774,7 @@ pub fn run() {
             ui: nil(),
             rx,
             history: History::default(),
-            guard: Default::default(),
+            guard,
         })) as P;
         if !bus.is_null() {
             tray::install(bus, data, main_loop);
@@ -829,7 +843,10 @@ unsafe fn build(session: &mut Session) -> P {
     );
     let relief = button(side, "Memory relief");
     class(relief, "quiet");
-    let tabs = [top[0], top[1], top[2], top[3], top[4], relief];
+    let settings = button(side, "Settings");
+    class(settings, "quiet");
+    let preferences = preferences::Preferences::build(content, &session.guard);
+    let tabs = [top[0], top[1], top[2], top[3], top[4], relief, settings];
     let controls = controls::Controls::build(content, std::mem::take(&mut session.updates));
     gtk_widget_set_vexpand(foot, 1);
     let startup = button(side, "Start at login");
@@ -944,6 +961,7 @@ unsafe fn build(session: &mut Session) -> P {
         search,
         body,
         tabs,
+        preferences,
         controls,
         heading,
         pages,
@@ -955,7 +973,13 @@ unsafe fn build(session: &mut Session) -> P {
         .chain(sorts)
         .chain(tabs)
         .chain(pages)
-        .chain([live, startup, quit])
+        .chain([
+            live,
+            startup,
+            quit,
+            (*(data as *const Ui)).preferences.apply,
+            (*(data as *const Ui)).preferences.reset,
+        ])
         .chain(actions)
     {
         connect(w, "clicked", action as P, data)

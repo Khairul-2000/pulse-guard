@@ -2,7 +2,7 @@
 
 **A Linux desktop monitor that warns about resource pressure and helps you investigate recent slowdowns.**
 
-[Download v0.6.0 beta](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.6.0) · [Report a bug](https://github.com/Khairul-2000/pulse-guard/issues/new/choose) · [Contribute](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
+[Download v0.6.1 beta](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.6.1) · [Report a bug](https://github.com/Khairul-2000/pulse-guard/issues/new/choose) · [Contribute](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
 
 Pulse Guard combines live resource graphs, five minutes of in-memory history and local desktop alerts. It uses Linux pressure measurements and short-term trends. It never closes a window automatically. Window review reads local X11 titles only when requested. No telemetry is uploaded.
 
@@ -10,11 +10,11 @@ Pulse Guard combines live resource graphs, five minutes of in-memory history and
 
 ## Install on Ubuntu 24.04 LTS
 
-This public beta targets **64-bit x86 Ubuntu desktop**. Download `pulse-guard_0.6.0_amd64.deb` and `SHA256SUMS` from the same [GitHub release](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.6.0). In the download directory, run
+This public beta targets **64-bit x86 Ubuntu desktop**. Download `pulse-guard_0.6.1_amd64.deb` and `SHA256SUMS` from the same [GitHub release](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.6.1). In the download directory, run
 
 ```sh
 sha256sum -c SHA256SUMS
-sudo apt install ./pulse-guard_0.6.0_amd64.deb
+sudo apt install ./pulse-guard_0.6.1_amd64.deb
 pulse-guard
 ```
 
@@ -23,6 +23,18 @@ Continue only if the checksum reports OK. The checksum checks file integrity. Th
 **Upgrading from 0.4.x** — Quit the old monitor from the tray first. APT will replace the old pulse-monitor package. The compatibility link at `/usr/bin/pulse-monitor` keeps existing package-based startup entries working. If you used a standalone copy, disable its startup before switching and turn it on again in the new app. Remove any old personal launcher that you created.
 
 **Upgrading from 0.5.0** — Quit the old tray app and install this package once. Future versions can be installed from **Updates**. To uninstall, disable Start at login, quit and run `sudo apt remove pulse-guard`.
+
+**Upgrading from 0.6.0** — Open **Updates → Check now**, install v0.6.1, approve the Ubuntu prompt and choose **Restart now**.
+
+## Settings and custom rules
+
+Choose **Settings** in the sidebar. Changes take effect when you select **Apply changes**. **Restore defaults** fills in the original values for review before saving. Settings are stored locally in `$XDG_CONFIG_HOME/pulse-guard/settings-v1` (normally under `~/.config`). If that file is unreadable, Pulse Guard uses defaults and displays a warning in Settings.
+
+- Tick **Memory usage**, set **85%** and **30 sec**, then apply. A sustained reading at or above the limit generates one alert. CPU usage, dedicated GPU memory and CPU/GPU temperatures have their own limits, durations and critical flags. Missing readings reset the timer. Hardware rules wait for a fresh sensor sample.
+- Custom alerts are off by default. They supplement the adaptive risk dial and appear in recent Guard activity. A rule must drop below its limit and complete its cooldown before it can alert again. Editing limits or app rules resets custom timers. No rule closes apps.
+- Under **Application rules**, try `chrome=6, firefox=4` for resident memory limits in GiB. Use exact Linux process names from **Processes** (case-insensitive ASCII, up to 15 bytes). Shared pages may be counted multiple times. Different helper names are separate. Exclusions apply to app rules and Guard attribution. They leave system totals, pressure alerts and manual window review intact.
+- **Do not disturb** keeps only critical resource warnings. List game process names to enable this automatically while any is running. **Alerts off** mutes even critical resource alerts. Test alerts and update notices are separate.
+- Adjust the cooldown (1–120 minutes), memory forecast horizon (1–10 minutes) and hidden sampling interval (1–3.5 seconds). Hardware refresh has its own slower schedule.
 
 ## Updates
 
@@ -48,7 +60,7 @@ The list uses process memory, which can be shared across windows. It cannot meas
 ## Background monitoring
 
 - Close the window to hide it. Pulse continues sampling and sending enabled alerts. Hidden startup defers GTK initialization until you open the window. Closing the window keeps the initialized UI in memory but skips redraws.
-- With the window open, the collector samples every second and refreshes GPU and sensor readings every three seconds. Hidden mode samples every 2.5 seconds and refreshes GPU, sensors and root capacity every 20 seconds. Brief spikes can be missed. Opening the window restores the faster cadence on the next cycle.
+- With the window open, the collector samples every second and refreshes GPU and sensor readings every three seconds. Hidden mode samples every 2.5 seconds by default and refreshes GPU, sensors and root capacity every 20 seconds. Brief spikes can be missed. Opening the window restores the faster cadence on the next cycle.
 - The default 2D renderer avoids loading the graphics driver for charts. An explicit GSK_RENDERER environment setting takes precedence.
 - Use the mint waveform in the Ubuntu top bar to show Pulse Guard or quit completely. Opening the launcher again also restores the existing instance. Tray support needs a StatusNotifier host such as Ubuntu AppIndicators. Without a session bus Pulse runs in window-only mode.
 - Select **Start at login** at the bottom of the sidebar to toggle hidden startup at your next graphical sign-in. It defaults to off. The setting is stored in the user configuration directory under `autostart/pulse-guard.desktop`. It points to the running executable. Turn it off before moving or uninstalling the program and re-enable it from the new location if needed.
@@ -83,9 +95,9 @@ The default view monitors the current session, including when the window is mini
 
 The dial displays the highest severity across memory, CPU, storage and GPU. It is a rule-based index, not a probability. Green scores below 30 mean no warning. Elevated starts at 30, warning at 50, high risk at 70 and critical at 90. Risk rules are provisional and have not been calibrated across different PCs.
 
-- RAM uses MemAvailable. Pressure readings use the Linux PSI some average over 10 seconds. The memory reserve is the larger of 7% of usable memory and 256 MiB. A median slope over the last 30–60 seconds must show repeated drops, a recent decline and a loss faster than 2 MiB/s before forecasting a reserve crossing within three minutes. Forecasts assume the decline continues. A full swap file alone never triggers an alert.
+- RAM uses MemAvailable. Pressure readings use the Linux PSI some average over 10 seconds. The memory reserve is the larger of 7% of usable memory and 256 MiB. A median slope over the last 30–60 seconds must show repeated drops, a recent decline and a loss faster than 2 MiB/s before forecasting a reserve crossing within three minutes by default. Forecasts assume the decline continues. A full swap file alone never triggers an alert.
 - High CPU risk requires at least 90% CPU usage and 25% CPU waiting time. High storage pressure starts at 30% I/O waiting time. GPU warnings use dedicated VRAM occupancy at 90% and 98%. They are advisory only. Guard does not predict GPU hangs or thermal throttling.
-- Automatic notifications require high risk for 10 seconds. A new episode requires 20 seconds below warning and a five-minute cooldown since the last notification. The latest three severity or resource changes appear on the dashboard.
+- Adaptive notifications require high risk for 10 seconds. A new episode requires 20 seconds below warning and the configured cooldown since the last notification (five minutes by default). The latest three severity or resource changes appear on the dashboard.
 - Review opens a sorted process table or the GPU graph. A process growing by more than 64 MiB is highlighted using PID and start time across snapshots up to about a minute apart. RSS includes shared pages. A large or growing process is a clue, not proof of a leak. Newly started processes may take time to establish a baseline. Browser advice is by process name. No tab titles, URLs or contents are read.
 
 To check the feature safely, wait for the initial 30-second observation period, try Review, open Pulse Guard again and click Test alert. Use cargo test --offline for synthetic low-memory tests without exhausting real RAM.

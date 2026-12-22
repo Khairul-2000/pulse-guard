@@ -2,6 +2,7 @@ mod engine;
 mod guard;
 mod hardware;
 mod relief;
+mod settings;
 mod startup;
 mod ui;
 mod updates;

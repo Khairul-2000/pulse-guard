@@ -1,6 +1,6 @@
 [package]
 name = "pulse-guard"
-version = "0.6.0"
+version = "0.6.1"
 edition = "2021"
 rust-version = "1.75"
 description = "Linux desktop resource monitor with early memory pressure warnings"
