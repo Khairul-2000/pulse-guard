@@ -170,6 +170,7 @@ pub struct Frame {
     pub gap: bool,
     pub temperatures: [Value; 2],
     pub fresh_sensors: bool,
+    pub probes: Vec<crate::thermal::Probe>,
     pub psi: [Value; 3],
 }
 impl Frame {
@@ -322,9 +323,10 @@ impl Sampler {
         let (rd, wr) = traffic(&r.disk, &old.disk, dt, false, &mut devices);
         devices += "\nNETWORK     Receive / Send\n";
         let (rx, tx) = traffic(&r.net, &old.net, dt, true, &mut devices);
-        let fresh_sensors = self
-            .updated
-            .map_or(true, |t| (at - t).as_secs() >= if hidden { 20 } else { 3 });
+        let fresh_sensors = gap
+            || self
+                .updated
+                .map_or(true, |t| (at - t).as_secs() >= if hidden { 20 } else { 3 });
         if fresh_sensors {
             self.hardware = crate::hardware::report();
             self.updated = Some(at)
@@ -481,6 +483,11 @@ impl Sampler {
             tasks,
             gap,
             fresh_sensors,
+            probes: if fresh_sensors {
+                sensors.probes
+            } else {
+                vec![]
+            },
             temperatures: [sensors.cpu, sensors.temperature],
             psi: ["memory", "cpu", "io"]
                 .map(|k| crate::guard::pressure(&read(format!("/proc/pressure/{k}")))),
@@ -540,6 +547,7 @@ mod tests {
 
             gap: false,
             fresh_sensors: false,
+            probes: vec![],
             temperatures: [None; 2],
             psi: [None; 3],
             tasks: (0..50)

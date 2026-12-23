@@ -171,6 +171,7 @@ pub struct Guard {
     pub invalid_settings: bool,
     pub quiet: bool,
     rules: crate::settings::Monitor,
+    pub heat: crate::thermal::Heat,
     pub score: u8,
     pub scores: [u8; 4],
     pub reason: String,
@@ -195,12 +196,16 @@ impl Guard {
         {
             self.rules = Default::default();
         }
+        if !settings.heat {
+            self.heat = Default::default()
+        }
         self.invalid_settings = false;
         self.settings = settings;
     }
     pub fn update(&mut self, f: &Frame, time: &str) {
         let t = f.at;
         if f.gap {
+            self.heat = Default::default();
             self.rules.gap();
             self.base.clear();
             self.trend.0.clear();
@@ -417,6 +422,35 @@ impl Guard {
             )
             .is_err();
         }
+        if self.settings.heat && f.fresh_sensors {
+            if let Some((level, detail)) =
+                self.heat
+                    .sample(&f.probes, t, self.quiet, self.muted, self.settings.cooldown)
+            {
+                let title = if level == 2 {
+                    "Critical temperature"
+                } else {
+                    "High temperature"
+                };
+                self.events
+                    .push_front(format!("{time}     {title} · {detail}"));
+                self.events.truncate(20);
+                self.alert_failed = send(
+                    title,
+                    &format!("{detail}\nReduce heavy work and check cooling."),
+                    2,
+                    level == 2,
+                )
+                .is_err();
+            }
+        }
+        if let Some((level, detail)) = &self.heat.current {
+            self.score = self.score.max(if *level == 2 { 95 } else { 65 });
+            self.reason = detail.clone();
+            self.advice =
+                "Reduce heavy work and check cooling. Review the sensors in Hardware.".into();
+            self.process = "Temperature alerts use fresh sensor readings.".into();
+        }
     }
 }
 pub static NOTIFICATION_VIEW: std::sync::atomic::AtomicUsize =
@@ -444,6 +478,7 @@ fn send(title: &str, body: &str, view: usize, critical: bool) -> std::io::Result
         cmd.args([
             "-A",
             match view {
+                2 => "open=View hardware",
                 5 => "open=Review windows",
                 4 => "open=View update",
                 _ => "open=Open Guard",

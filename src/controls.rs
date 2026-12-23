@@ -52,11 +52,11 @@ impl Controls {
         gtk_widget_set_hexpand(heading, 1);
         let auto = button(bar, "Off");
         class(auto, "switch");
-        paragraph(settings,"When enabled, Pulse Guard checks GitHub daily, including public betas, and notifies you once per new version. Checks work in the tray. No hardware or process readings are sent.");
+        paragraph(settings,"Check daily for new betas and retry after API limits reset. The release feed works without API quota. No hardware or process readings are sent.");
         let help = row(panel, 1, 12);
         class(help, "activity");
         label(help, "Before installing", "resource");
-        paragraph(help,"The installer comes from Khairul-2000/pulse-guard on GitHub. Pulse Guard checks the package and its SHA-256 digest. Beta packages are unsigned. Ubuntu asks for authorization before changing your system.");
+        paragraph(help,"The installer comes from Khairul-2000/pulse-guard on GitHub. Pulse Guard checks the package against the API digest or published SHA-256 checksum. Beta packages are unsigned. Ubuntu asks for authorization before changing your system.");
         paragraph(help,"Installing is optional. Restarting Pulse Guard clears recent graphs and alert history.");
         let windows = row(parent, 1, 14);
         class(windows, "main");
@@ -124,7 +124,7 @@ impl Controls {
     }
     pub unsafe fn render(&self) {
         let s = &self.updates;
-        set(self.status, &s.status);
+        set(self.status, &s.display());
         gtk_button_set_label(
             self.auto,
             c(if s.auto {

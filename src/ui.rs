@@ -317,6 +317,9 @@ impl Ui {
             "Live"
         };
         set(self.status, &format!("{state}   ·   {}", stamp(f)));
+        if self.view == 4 {
+            self.controls.render()
+        }
         if self.view >= 4 {
             return;
         }
@@ -515,7 +518,9 @@ unsafe extern "C" fn action(w: P, data: P) {
     if w == u.dash.review {
         let k = u.dash.guard.focus;
         u.chosen = None;
-        if k == 3 {
+        if u.dash.guard.heat.current.is_some() {
+            u.view = 2;
+        } else if k == 3 {
             u.view = 0;
             u.metric = 4
         } else {

@@ -45,6 +45,7 @@ pub(super) struct Preferences {
     status: P,
     rules: [[P; 4]; 5],
     quiet: P,
+    heat: P,
     numbers: [P; 4],
     lists: [P; 3],
 }
@@ -75,6 +76,13 @@ impl Preferences {
         gtk_box_append(panel, scroll);
         let body = gtk_box_new(1, 14);
         gtk_scrolled_window_set_child(scroll, body);
+        let thermal = section(body, "HARDWARE TEMPERATURE");
+        let heat = check(
+            thermal,
+            "Warn about sustained heat and critical sensor readings",
+        );
+        let hint=label(thermal,"Check Hardware for sensor limits. Warnings need 10 seconds of heat. Driver critical limits trigger on the next reading, even in quiet mode.","small");
+        gtk_label_set_wrap(hint, 1);
         let custom = section(body, "CUSTOM RULES");
         label(
             custom,
@@ -156,6 +164,7 @@ impl Preferences {
             status,
             rules,
             quiet,
+            heat,
             numbers,
             lists: [limits, excluded, games],
         };
@@ -169,6 +178,7 @@ impl Preferences {
             gtk_spin_button_set_value(seconds, r.seconds as f64);
             gtk_check_button_set_active(critical, r.critical as i32);
         }
+        gtk_check_button_set_active(self.heat, s.heat as i32);
         gtk_check_button_set_active(self.quiet, s.quiet as i32);
         for (w, n) in self.numbers.into_iter().zip([
             s.cooldown as f64,
@@ -199,6 +209,7 @@ impl Preferences {
             horizon: horizon.round() as u64,
             interval: (interval * 1000.).round() as u64,
             app_seconds: duration.round() as u64,
+            heat: gtk_check_button_get_active(self.heat) != 0,
             quiet: gtk_check_button_get_active(self.quiet) != 0,
             ..Settings::default()
         };

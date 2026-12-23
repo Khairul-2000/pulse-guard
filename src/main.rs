@@ -4,6 +4,7 @@ mod hardware;
 mod relief;
 mod settings;
 mod startup;
+mod thermal;
 mod ui;
 mod updates;
 use std::{thread, time::Duration};

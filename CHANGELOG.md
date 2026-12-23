@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.2 · Reliable update checks and hardware temperature warnings
+
+- Use the public GitHub release feed during API outages or rate limits. See the reset countdown, keep saved offers across restarts and retry automatically with Daily enabled.
+- Check downloaded packages against the API digest or release checksum, then verify the Debian package identity before requesting approval.
+- Receive automatic sustained heat warnings and critical sensor alerts. See **Hardware** for individual channels and limits. Toggle automatic alerts in **Settings → Hardware temperature**. Existing custom rules remain available.
+
 ## 0.6.1 · Settings and custom rules
 
 - Configure sustained CPU, memory, GPU memory and temperature warnings in **Settings**. Custom rules start off and complement the existing pressure alerts.

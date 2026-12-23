@@ -1,6 +1,8 @@
+use crate::thermal::Probe;
 #[derive(Default, Clone)]
 pub struct Sensors {
     pub gpu: String,
+    pub probes: Vec<Probe>,
     pub load: Option<f64>,
     pub vram: Option<f64>,
     pub capacity: Option<f64>,
@@ -50,6 +52,16 @@ fn nvidia(id: &str, data: &mut Sensors) -> String {
         Ok(s) => {
             let f: Vec<_> = s.split(", ").collect();
             if f.len() == 6 {
+                if let Some(v) = number(f[4]).filter(|n| *n <= 150.) {
+                    data.probes.push(Probe::new(
+                        format!("gpu-{id}"),
+                        format!("GPU {id}"),
+                        v,
+                        80.,
+                        None,
+                        None,
+                    ));
+                }
                 if data.gpu.is_empty() {
                     data.gpu = f[0].into();
                     data.load = number(f[1]);
@@ -139,10 +151,11 @@ pub fn report() -> (String, Sensors) {
     for d in names("/sys/class/hwmon") {
         let p = format!("/sys/class/hwmon/{d}");
         let chip = read(format!("{p}/name"));
-        if matches!(
+        let gpu = matches!(
             chip.as_str(),
             "amdgpu" | "nouveau" | "nvidia" | "i915" | "xe"
-        ) {
+        );
+        if gpu && read(format!("{p}/device/power/runtime_status")) != "active" {
             continue;
         }
         let model = read(format!("{p}/device/model"));
@@ -154,19 +167,55 @@ pub fn report() -> (String, Sensors) {
             if let Ok(n) = read(format!("{p}/{f}")).parse::<i32>() {
                 let key = f.trim_end_matches("_input");
                 let label = read(format!("{p}/{key}_label"));
-                let name = match (chip.as_str(), label.as_str()) {
-                    ("coretemp", "Package id 0") | ("k10temp", "Tctl") => Some("CPU"),
-                    ("nvme", "Composite") => Some("NVMe"),
-                    _ => None,
+                if !(-40000..=150000).contains(&n) || read(format!("{p}/{key}_fault")) == "1" {
+                    continue;
+                }
+                let v = n as f64 / 1000.;
+                let cpu = matches!(
+                    chip.as_str(),
+                    "coretemp" | "k10temp" | "zenpower" | "cpu_thermal" | "x86_pkg_temp"
+                );
+                let disk = matches!(chip.as_str(), "nvme" | "drivetemp");
+                let kind = if cpu {
+                    "CPU"
+                } else if gpu {
+                    "GPU"
+                } else {
+                    &chip
                 };
-                if let Some(title) = name {
-                    let temp = format!("{:.1} °C", n as f64 / 1000.);
-                    if title == "CPU" {
-                        data.cpu = Some(n as f64 / 1000.)
-                    } else if data.drive.is_empty() {
-                        data.disk_temp = temp;
-                        data.drive = model.clone();
-                    }
+                let channel = if label.is_empty() { key } else { &label };
+                let limit = |suffix: &str| {
+                    read(format!("{p}/{key}_{suffix}"))
+                        .parse::<i32>()
+                        .ok()
+                        .map(|x| x as f64 / 1000.)
+                };
+                data.probes.push(Probe::new(
+                    format!("{d}-{chip}-{key}"),
+                    format!("{kind} {channel} ({d})"),
+                    v,
+                    if gpu {
+                        80.
+                    } else if disk {
+                        75.
+                    } else {
+                        85.
+                    },
+                    limit("max"),
+                    limit("crit"),
+                ));
+                if cpu {
+                    data.cpu = Some(data.cpu.map_or(v, |prev| prev.max(v)))
+                }
+                if gpu {
+                    data.temperature = Some(data.temperature.map_or(v, |prev| prev.max(v)))
+                }
+                if disk
+                    && (label == "Composite" || chip == "drivetemp")
+                    && data.disk_temp.is_empty()
+                {
+                    data.disk_temp = format!("{v:.1} °C");
+                    data.drive = model.clone();
                 }
                 values.push(format!(
                     "{}  {:.1} °C",
@@ -178,6 +227,19 @@ pub fn report() -> (String, Sensors) {
         if !values.is_empty() {
             s += &format!("{chip} {model}    {}\n", values.join("    "));
         }
+    }
+    s += "\nTHERMAL LIMITS     Warning / critical in °C\n";
+    for probe in &data.probes {
+        s += &format!(
+            "{}    {:.1} °C    ·    {:.1} / {}\n",
+            probe.label,
+            probe.value,
+            probe.warning,
+            probe
+                .critical
+                .map(|x| format!("{x:.1}"))
+                .unwrap_or_else(|| "—".into())
+        );
     }
     s += "\nFILESYSTEM     Root volume\n";
     s += &query(

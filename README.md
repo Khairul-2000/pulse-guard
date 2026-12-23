@@ -2,7 +2,7 @@
 
 **A Linux desktop monitor that warns about resource pressure and helps you investigate recent slowdowns.**
 
-[Download v0.6.1 beta](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.6.1) · [Report a bug](https://github.com/Khairul-2000/pulse-guard/issues/new/choose) · [Contribute](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
+[Download v0.6.2 beta](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.6.2) · [Report a bug](https://github.com/Khairul-2000/pulse-guard/issues/new/choose) · [Contribute](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
 
 Pulse Guard combines live resource graphs, five minutes of in-memory history and local desktop alerts. It uses Linux pressure measurements and short-term trends. It never closes a window automatically. Window review reads local X11 titles only when requested. No telemetry is uploaded.
 
@@ -10,11 +10,11 @@ Pulse Guard combines live resource graphs, five minutes of in-memory history and
 
 ## Install on Ubuntu 24.04 LTS
 
-This public beta targets **64-bit x86 Ubuntu desktop**. Download `pulse-guard_0.6.1_amd64.deb` and `SHA256SUMS` from the same [GitHub release](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.6.1). In the download directory, run
+This public beta targets **64-bit x86 Ubuntu desktop**. Download `pulse-guard_0.6.2_amd64.deb` and `SHA256SUMS` from the same [GitHub release](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.6.2). In the download directory, run
 
 ```sh
 sha256sum -c SHA256SUMS
-sudo apt install ./pulse-guard_0.6.1_amd64.deb
+sudo apt install ./pulse-guard_0.6.2_amd64.deb
 pulse-guard
 ```
 
@@ -24,7 +24,7 @@ Continue only if the checksum reports OK. The checksum checks file integrity. Th
 
 **Upgrading from 0.5.0** — Quit the old tray app and install this package once. Future versions can be installed from **Updates**. To uninstall, disable Start at login, quit and run `sudo apt remove pulse-guard`.
 
-**Upgrading from 0.6.0** — Open **Updates → Check now**, install v0.6.1, approve the Ubuntu prompt and choose **Restart now**.
+**Upgrading from 0.6.0 or 0.6.1** — Open **Updates → Check now**, install v0.6.2, approve the Ubuntu prompt and choose **Restart now**.
 
 ## Settings and custom rules
 
@@ -36,10 +36,19 @@ Choose **Settings** in the sidebar. Changes take effect when you select **Apply 
 - **Do not disturb** keeps only critical resource warnings. List game process names to enable this automatically while any is running. **Alerts off** mutes even critical resource alerts. Test alerts and update notices are separate.
 - Adjust the cooldown (1–120 minutes), memory forecast horizon (1–10 minutes) and hidden sampling interval (1–3.5 seconds). Hardware refresh has its own slower schedule.
 
+## Hardware temperature
+
+Automatic temperature warnings are on by default. Use **Settings → Hardware temperature** to change this. **Hardware → Thermal limits** lists readable channels and limits in °C. Pulse Guard reads Linux hwmon and supported active NVIDIA GPUs. Missing sensors cannot trigger alerts. Driver support varies, including on laptops with sleeping GPUs.
+
+- A channel must stay at or above its warning limit across fresh samples spanning at least 10 seconds. Hidden mode refreshes hardware roughly every 20 seconds, so warnings can arrive later and brief spikes may be missed.
+- The app uses reported maximum and critical limits between 30 and 150 °C. When a maximum is missing or invalid, the experimental warning defaults are 80 °C for graphics, 75 °C for NVMe and drivetemp, and 85 °C elsewhere. These are notification preferences, not ratings for your hardware.
+- A reported critical threshold triggers on the first reading, including during quiet mode. The main **Alerts off** control mutes resource notifications. The configured cooldown limits repeated alerts. Custom temperature rules work independently.
+- Review the hottest affected channel in Guard and choose **Review** to inspect Hardware. The app does not control cooling, throttle processes or shut down the computer.
+
 ## Updates
 
-- **Check now** contacts the public GitHub Releases API. **Daily** is opt-in and works while the window is hidden. Checks include betas in the latest 30 releases. Failed checks retry after an hour when enabled. Preferences and the last notified version live in the XDG configuration directory under `pulse-guard/updates`.
-- A new compatible release triggers a notification. Open **Updates**, read the release notes and select **Install** to download the package. Pulse Guard checks the GitHub asset digest and Debian package name, version and architecture. This relies on trust in this GitHub repository. There is no independent signing key.
+- **Check now** contacts the public GitHub Releases API. **Daily** is opt-in and works while the window is hidden. Checks include betas in the latest 30 releases. If the API request fails, the updater tries the public GitHub Atom release feed and the release’s SHA256SUMS file. Both paths depend on GitHub. During rate limits, a countdown shows when API checks can resume. Daily checks retry automatically at reset or after an hour for other failures. Saved offers survive failed checks and restarts. Preferences, retry time, cached version and digest live in the XDG configuration directory under `pulse-guard/updates`.
+- A new compatible release triggers a notification. Open **Updates**, read the release notes and select **Install** to download the package. Pulse Guard checks the API digest or published SHA-256 checksum and Debian package name, version and architecture. This relies on trust in this GitHub repository. There is no independent signing key.
 - Ubuntu requests administrator approval through PolicyKit for APT. The monitor itself stays unprivileged. No unattended installs. **Restart now** clears in-memory graphs and activates the installed binary.
 - GitHub sees normal network request metadata, including the client IP address. Process information and hardware readings are never included.
 
@@ -93,7 +102,7 @@ NVIDIA needs a working nvidia-smi. Polling skips suspended devices but laptop po
 
 The default view monitors the current session, including when the window is minimized. Closing the window keeps monitoring active. Quit Pulse Guard ends the session. Startup is optional and no browser extension is installed. Alerts start enabled each session. Use Alerts on to mute, or Test alert for one explicit Ubuntu notification. Desktop delivery depends on notify-send and system notification settings.
 
-The dial displays the highest severity across memory, CPU, storage and GPU. It is a rule-based index, not a probability. Green scores below 30 mean no warning. Elevated starts at 30, warning at 50, high risk at 70 and critical at 90. Risk rules are provisional and have not been calibrated across different PCs.
+The dial displays the highest severity across memory, CPU, storage, GPU and active temperature warnings. It is a rule-based index, not a probability. Green scores below 30 mean no warning. Elevated starts at 30, warning at 50, high risk at 70 and critical at 90. Risk rules are provisional and have not been calibrated across different PCs.
 
 - RAM uses MemAvailable. Pressure readings use the Linux PSI some average over 10 seconds. The memory reserve is the larger of 7% of usable memory and 256 MiB. A median slope over the last 30–60 seconds must show repeated drops, a recent decline and a loss faster than 2 MiB/s before forecasting a reserve crossing within three minutes by default. Forecasts assume the decline continues. A full swap file alone never triggers an alert.
 - High CPU risk requires at least 90% CPU usage and 25% CPU waiting time. High storage pressure starts at 30% I/O waiting time. GPU warnings use dedicated VRAM occupancy at 90% and 98%. They are advisory only. Guard does not predict GPU hangs or thermal throttling.

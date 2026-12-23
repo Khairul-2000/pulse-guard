@@ -29,6 +29,7 @@ pub struct Settings {
     pub horizon: u64,
     pub interval: u64,
     pub quiet: bool,
+    pub heat: bool,
     pub apps: Vec<(String, f64)>,
     pub excluded: Vec<String>,
     pub games: Vec<String>,
@@ -47,6 +48,7 @@ impl Default for Settings {
             horizon: 3,
             interval: 2500,
             quiet: false,
+            heat: true,
             apps: vec![],
             excluded: vec![],
             games: vec![],
@@ -140,10 +142,11 @@ impl Settings {
             ))
         }
         format!(
-            "{out}{}\n{}\n{}\n",
+            "{out}{}\n{}\n{}\n{}\n",
             self.app_text(),
             self.excluded.join(", "),
-            self.games.join(", ")
+            self.games.join(", "),
+            self.heat
         )
     }
     fn parse(raw: &str) -> Option<Self> {
@@ -189,6 +192,9 @@ impl Settings {
             }
         }
         s.lists(lines.next()?, lines.next()?, lines.next()?).ok()?;
+        if let Some(heat) = lines.next() {
+            s.heat = heat.parse().ok()?;
+        }
         lines.next().is_none().then_some(s)
     }
     pub fn load() -> Option<Self> {
@@ -338,6 +344,11 @@ mod tests {
     fn settings_roundtrip_and_invalid_input() {
         let mut s = Settings::default();
         assert_eq!(Settings::parse(&s.encode()), Some(s.clone()));
+        assert_eq!(
+            Settings::parse(s.encode().strip_suffix("true\n").unwrap()),
+            Some(s.clone())
+        );
+        s.heat = false;
         assert!(s.rules.iter().all(|r| !r.enabled));
         s.lists("CHROME=6, firefox=2.5", "code, blender", "dota2")
             .unwrap();

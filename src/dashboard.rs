@@ -93,7 +93,13 @@ impl Dashboard {
         let g = &self.guard;
         set(
             self.heading,
-            if g.missing && g.score < 30 {
+            if let Some((level, _)) = &g.heat.current {
+                if *level == 2 {
+                    "Critical temperature"
+                } else {
+                    "High temperature"
+                }
+            } else if g.missing && g.score < 30 {
                 "Limited readings"
             } else {
                 match g.score {
