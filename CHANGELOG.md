@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.3 · End task and Wayland memory relief
+
+- Select a live row in **Processes** and choose **End task**. Review the name and PID, then choose **Confirm end** or **Cancel**. Pulse Guard checks ownership and identity and blocks key desktop processes.
+- **Memory relief** on Wayland now lists processes by resident memory, largest first. On X11, you can still request that a window close normally.
+- The sidebar now has two shortcuts, **Memory relief** and **Settings**. Find **Start at login** and **Quit Pulse Guard** under **Settings → Background monitoring**. Your startup preference stays unchanged.
+
 ## 0.6.2 · Reliable update checks and hardware temperature warnings
 
 - Use the public GitHub release feed during API outages or rate limits. See the reset countdown, keep saved offers across restarts and retry automatically with Daily enabled.

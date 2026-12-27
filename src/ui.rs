@@ -4,6 +4,8 @@ mod controls;
 mod dashboard;
 #[path = "preferences.rs"]
 mod preferences;
+#[path = "processes.rs"]
+mod processes;
 #[path = "tray.rs"]
 mod tray;
 // Bind only the GTK 4, Libadwaita, GLib and Cairo functions used by this window.
@@ -25,6 +27,7 @@ extern "C" {
     fn gtk_widget_set_valign(w: P, v: i32);
     fn gtk_button_set_label(w: P, s: Str);
     fn gtk_editable_set_text(w: P, s: Str);
+    fn gtk_image_new_from_icon_name(name: Str) -> P;
     fn gtk_window_new() -> P;
     fn gtk_window_set_title(w: P, s: Str);
     fn gtk_window_set_default_size(w: P, x: i32, y: i32);
@@ -170,6 +173,8 @@ struct Ui {
     view: usize,
     performance: P,
     table: P,
+    proc: processes::Processes,
+    hardware: P,
     title: P,
     model: P,
     graphs: [P; 2],
@@ -286,7 +291,16 @@ impl Ui {
             active(self.tabs[i], self.view == i)
         }
         gtk_widget_set_visible(self.controls.panel, (self.view == 4) as i32);
-        gtk_widget_set_visible(self.controls.windows, (self.view == 5) as i32);
+        let relief = self.view == 5 && std::env::var("XDG_SESSION_TYPE").as_deref() != Ok("x11");
+        let list = self.view == 1 || relief;
+        gtk_widget_set_visible(self.controls.windows, (self.view == 5 && !relief) as i32);
+        gtk_widget_set_visible(self.proc.relief, relief as i32);
+        gtk_widget_set_visible(self.proc.panel, list as i32);
+        gtk_widget_set_visible(self.proc.bar, list as i32);
+        gtk_widget_set_visible(self.hardware, (self.view == 2) as i32);
+        if !list {
+            self.proc.clear()
+        }
         gtk_button_set_label(
             self.tabs[4],
             c(if self.controls.updates.offer.is_some() {
@@ -305,7 +319,7 @@ impl Ui {
             })
             .as_ptr(),
         );
-        gtk_widget_set_visible(self.table, matches!(self.view, 1 | 2) as i32);
+        gtk_widget_set_visible(self.table, (list || self.view == 2) as i32);
         gtk_widget_set_visible(self.dash.panel, (self.view == 3) as i32);
         gtk_widget_set_visible(self.tools, (self.view == 1) as i32);
         gtk_widget_set_visible(self.live, past as i32);
@@ -320,7 +334,7 @@ impl Ui {
         if self.view == 4 {
             self.controls.render()
         }
-        if self.view >= 4 {
+        if self.view >= 4 && !relief {
             return;
         }
         if self.view == 3 {
@@ -381,52 +395,43 @@ impl Ui {
         let mut tasks: Vec<_> = f
             .tasks
             .iter()
-            .filter(|p| p.name.to_lowercase().contains(&q) || p.pid.to_string().contains(&q))
+            .filter(|p| {
+                relief || p.name.to_lowercase().contains(&q) || p.pid.to_string().contains(&q)
+            })
             .collect();
-        let k = self.sort;
+        let k = if relief { 1 } else { self.sort };
         tasks.sort_unstable_by(|a, b| {
             b.values[k]
                 .partial_cmp(&a.values[k])
                 .unwrap()
                 .then(a.pid.cmp(&b.pid))
         });
-        let mut s = format!(
-            "{:<25}{:>9}{:>13}{:>16}{:>19}\n",
-            "PROCESS", "PID", "CPU", "RSS", "DISK I/O"
-        );
-        const COUNT: usize = 25;
+        use processes::COUNT;
         let pages = tasks.len().max(1).div_ceil(COUNT);
         self.page = self.page.min(pages - 1);
         gtk_widget_set_visible(self.pages[0], (self.page > 0) as i32);
         gtk_widget_set_visible(self.pages[1], (self.page + 1 < pages) as i32);
-        for p in tasks.iter().skip(self.page * COUNT).take(COUNT) {
-            let gone = past
-                && !last
-                    .tasks
-                    .iter()
-                    .any(|t| t.pid == p.pid && t.start == p.start);
-            s += &format!(
-                "{:<25}{:>9}{:>13}{:>16}{:>19}\n",
-                format!("{}{}", p.name, if gone { " (gone)" } else { "" }),
-                p.pid,
-                pct(p.values[0]),
-                size(p.values[1]),
-                rate(p.values[2])
-            );
-        }
+        let start = self.page * COUNT;
+        self.proc
+            .update(&tasks[start..tasks.len().min(start + COUNT)], last, past);
         set(
             self.heading,
             &format!(
-                "{} {}   ·   Page {}/{}   ·   CPU share of machine   ·   — unavailable or warming up",
+                "{} {}   ·   Page {}/{}   ·   CPU share of machine   ·   Memory is resident size",
                 tasks.len(),
                 if past {
                     "saved leaders (top 10 per metric)"
                 } else {
-                    "processes"
-                },self.page+1,pages
+                    if tasks.len() == 1 {
+                        "process"
+                    } else {
+                        "processes"
+                    }
+                },
+                self.page + 1,
+                pages
             ),
         );
-        set(self.body, &s)
     }
 }
 // Keep tray startup independent of GTK. Transfer the live state into the
@@ -448,7 +453,7 @@ unsafe extern "C" fn tick(data: P) -> i32 {
         show(data);
         let ui = &mut *((*(data as *const Session)).ui as *mut Ui);
         ui.view = page;
-        if page == 5 {
+        if page == 5 && std::env::var("XDG_SESSION_TYPE").as_deref() == Ok("x11") {
             ui.controls
                 .refresh_windows(ui.history.0.back().map_or(&[][..], |f| f.tasks.as_slice()));
         }
@@ -490,6 +495,18 @@ unsafe extern "C" fn action(w: P, data: P) {
     if u.preferences.clicked(w, &mut u.dash.guard) || u.controls.clicked(w, tasks) {
         return;
     }
+    if u.proc.click(
+        w,
+        u.chosen.is_none()
+            && u.history
+                .0
+                .back()
+                .is_some_and(|f| f.at.elapsed().as_secs() <= 5),
+    ) {
+        u.render();
+        return;
+    }
+    u.proc.clear();
     if w == u.pages[0] {
         u.page = u.page.saturating_sub(1)
     } else if w == u.pages[1] {
@@ -543,7 +560,7 @@ unsafe extern "C" fn action(w: P, data: P) {
         u.sort = i
     }
     if let Some(i) = u.tabs.iter().position(|x| *x == w) {
-        if i == 5 {
+        if i == 5 && std::env::var("XDG_SESSION_TYPE").as_deref() == Ok("x11") {
             u.controls.refresh_windows(tasks)
         }
         if i >= 3 {
@@ -841,22 +858,33 @@ unsafe fn build(session: &mut Session) -> P {
         numbers[i] = label(text, "—", "small");
         gtk_widget_set_size_request(numbers[i], 108, -1);
     }
-    let foot = label(
+    let foot = label(side, "", "foot");
+    let nav = row(side, 1, 3);
+    class(nav, "utility");
+    let [relief, settings] = [
+        ("drive-harddisk-symbolic", "Memory relief"),
+        ("preferences-system-symbolic", "Settings"),
+    ]
+    .map(|(icon, title)| {
+        let b = button(nav, "");
+        let box_ = gtk_box_new(0, 12);
+        gtk_button_set_child(b, box_);
+        gtk_box_append(box_, gtk_image_new_from_icon_name(c(icon).as_ptr()));
+        label(box_, title, "navtext");
+        b
+    });
+    label(
         side,
         &format!("v{}    ·    Close to tray", crate::updates::VERSION),
         "foot",
     );
-    let relief = button(side, "Memory relief");
-    class(relief, "quiet");
-    let settings = button(side, "Settings");
-    class(settings, "quiet");
     let preferences = preferences::Preferences::build(content, &session.guard);
     let tabs = [top[0], top[1], top[2], top[3], top[4], relief, settings];
     let controls = controls::Controls::build(content, std::mem::take(&mut session.updates));
     gtk_widget_set_vexpand(foot, 1);
-    let startup = button(side, "Start at login");
+    let startup = preferences.startup;
     startup_label(startup, crate::startup::enabled());
-    let quit = button(side, "Quit Pulse Guard");
+    let quit = preferences.quit;
     class(quit, "quit");
     let mut dash = dashboard::Dashboard::build(content);
     dash.guard = std::mem::take(&mut session.guard);
@@ -909,7 +937,9 @@ unsafe fn build(session: &mut Session) -> P {
     gtk_box_append(tools, search);
     label(tools, "Sort by", "dim-label");
     let sorts = ["CPU", "Memory", "Disk I/O"].map(|s| button(tools, s));
+    let relief_title = row(table, 1, 4);
     let footer = row(table, 0, 5);
+    gtk_widget_set_size_request(footer, -1, 40);
     let heading = label(footer, "", "dim-label");
     gtk_widget_set_hexpand(heading, 1);
     let pages = [button(footer, "‹"), button(footer, "›")];
@@ -917,6 +947,7 @@ unsafe fn build(session: &mut Session) -> P {
         gtk_widget_set_visible(w, 0);
     }
 
+    let proc = processes::Processes::build(table, relief_title);
     let scroll = gtk_scrolled_window_new();
     class(scroll, "panel");
     gtk_widget_set_vexpand(scroll, 1);
@@ -944,6 +975,8 @@ unsafe fn build(session: &mut Session) -> P {
         dash,
         performance,
         table,
+        proc,
+        hardware: scroll,
         title,
         model,
         graphs,
@@ -973,11 +1006,14 @@ unsafe fn build(session: &mut Session) -> P {
         page: 0,
     })) as P;
     (*(data as *const Ui)).controls.connect_all(data);
+    let process_ui = &(*(data as *const Ui)).proc;
     for w in cards
         .into_iter()
         .chain(sorts)
         .chain(tabs)
         .chain(pages)
+        .chain(process_ui.rows)
+        .chain([process_ui.end, process_ui.cancel, process_ui.confirm])
         .chain([
             live,
             startup,

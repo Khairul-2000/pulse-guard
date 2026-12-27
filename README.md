@@ -2,7 +2,7 @@
 
 **A Linux desktop monitor that warns about resource pressure and helps you investigate recent slowdowns.**
 
-[Download v0.6.2 beta](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.6.2) · [Report a bug](https://github.com/Khairul-2000/pulse-guard/issues/new/choose) · [Contribute](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
+[Download v0.6.3 beta](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.6.3) · [Report a bug](https://github.com/Khairul-2000/pulse-guard/issues/new/choose) · [Contribute](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
 
 Pulse Guard combines live resource graphs, five minutes of in-memory history and local desktop alerts. It uses Linux pressure measurements and short-term trends. It never closes a window automatically. Window review reads local X11 titles only when requested. No telemetry is uploaded.
 
@@ -10,11 +10,11 @@ Pulse Guard combines live resource graphs, five minutes of in-memory history and
 
 ## Install on Ubuntu 24.04 LTS
 
-This public beta targets **64-bit x86 Ubuntu desktop**. Download `pulse-guard_0.6.2_amd64.deb` and `SHA256SUMS` from the same [GitHub release](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.6.2). In the download directory, run
+This public beta targets **64-bit x86 Ubuntu desktop**. Download `pulse-guard_0.6.3_amd64.deb` and `SHA256SUMS` from the same [GitHub release](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.6.3). In the download directory, run
 
 ```sh
 sha256sum -c SHA256SUMS
-sudo apt install ./pulse-guard_0.6.2_amd64.deb
+sudo apt install ./pulse-guard_0.6.3_amd64.deb
 pulse-guard
 ```
 
@@ -24,7 +24,7 @@ Continue only if the checksum reports OK. The checksum checks file integrity. Th
 
 **Upgrading from 0.5.0** — Quit the old tray app and install this package once. Future versions can be installed from **Updates**. To uninstall, disable Start at login, quit and run `sudo apt remove pulse-guard`.
 
-**Upgrading from 0.6.0 or 0.6.1** — Open **Updates → Check now**, install v0.6.2, approve the Ubuntu prompt and choose **Restart now**.
+**Upgrading from 0.6.0, 0.6.1 or 0.6.2** — Open **Updates → Check now**, install v0.6.3, approve the Ubuntu prompt and choose **Restart now**.
 
 ## Settings and custom rules
 
@@ -52,11 +52,15 @@ Automatic temperature warnings are on by default. Use **Settings → Hardware te
 - Ubuntu requests administrator approval through PolicyKit for APT. The monitor itself stays unprivileged. No unattended installs. **Restart now** clears in-memory graphs and activates the installed binary.
 - GitHub sees normal network request metadata, including the client IP address. Process information and hardware readings are never included.
 
+## Processes
+
+Select a live process, choose **End task**, review its name and PID, then choose **Confirm end** or **Cancel**. Save work first. This sends SIGTERM to one process. An app can ignore it or exit without saving. Ending a browser process can affect several tabs and apps can restart their helpers. History is read-only. Pulse Guard checks ownership and process identity, protects key desktop processes, and uses a Linux process descriptor to avoid signaling a reused PID. No automatic termination or force kill.
+
 ## Memory relief
 
-On X11, a memory alert can take you to **Review windows** if your notification server supports actions. Or choose **Memory relief** in the sidebar. Review the five highest-RSS eligible windows and save your work before using **Request close**. This asks the window manager to close one window. It never sends a kill signal. The app may ignore the request, prompt to save or exit immediately. Closing a browser window may close multiple tabs.
+On X11, a memory alert can take you to **Memory relief** if your notification server supports actions. Or choose **Memory relief** in the sidebar. Review the five highest-RSS eligible windows and save your work before using **Request close**. This asks the window manager to close one window. It never sends a kill signal. The app may ignore the request, prompt to save or exit immediately. Closing a browser window may close multiple tabs.
 
-The list uses process memory, which can be shared across windows. It cannot measure recoverable memory or identify idle tabs. Window titles and process IDs are rechecked before a request. On Wayland use **Processes** to identify large applications and close them yourself.
+The list uses process memory, which can be shared across windows. It cannot measure recoverable memory or identify idle tabs. Window titles and process IDs are rechecked before a request. On Wayland, **Memory relief** lists live processes by resident memory. Close apps normally where possible. The same confirmed End task action is available here.
 
 ## Try it in a minute
 
@@ -72,7 +76,7 @@ The list uses process memory, which can be shared across windows. It cannot meas
 - With the window open, the collector samples every second and refreshes GPU and sensor readings every three seconds. Hidden mode samples every 2.5 seconds by default and refreshes GPU, sensors and root capacity every 20 seconds. Brief spikes can be missed. Opening the window restores the faster cadence on the next cycle.
 - The default 2D renderer avoids loading the graphics driver for charts. An explicit GSK_RENDERER environment setting takes precedence.
 - Use the mint waveform in the Ubuntu top bar to show Pulse Guard or quit completely. Opening the launcher again also restores the existing instance. Tray support needs a StatusNotifier host such as Ubuntu AppIndicators. Without a session bus Pulse runs in window-only mode.
-- Select **Start at login** at the bottom of the sidebar to toggle hidden startup at your next graphical sign-in. It defaults to off. The setting is stored in the user configuration directory under `autostart/pulse-guard.desktop`. It points to the running executable. Turn it off before moving or uninstalling the program and re-enable it from the new location if needed.
+- Select **Start at login** in **Settings → Background monitoring** to toggle hidden startup at your next graphical sign-in. It defaults to off. The setting is stored in the user configuration directory under `autostart/pulse-guard.desktop`. It points to the running executable. Turn it off before moving or uninstalling the program and re-enable it from the new location if needed.
 - Use `./pulse-guard --background` to start hidden for the current session only. `--snapshot` still works independently.
 
 ## Explore
@@ -96,7 +100,7 @@ The Rust UI uses a small hand-written C ABI surface for system libraries. The en
 
 ## Current limits
 
-NVIDIA needs a working nvidia-smi. Polling skips suspended devices but laptop power behavior needs testing. Intel i915 clock support is partial and utilization is unavailable. AMD busy percentage is experimental. No process termination, per-app network accounting, SMART health or long-term logging. CPU and memory optimization, multi-GPU and distribution testing are ongoing. The beta package is unsigned.
+NVIDIA needs a working nvidia-smi. Polling skips suspended devices but laptop power behavior needs testing. Intel i915 clock support is partial and utilization is unavailable. AMD busy percentage is experimental. No automatic process termination, per-app network accounting, SMART health or long-term logging. CPU and memory optimization, multi-GPU and distribution testing are ongoing. The beta package is unsigned.
 
 ## How the risk indicator works
 

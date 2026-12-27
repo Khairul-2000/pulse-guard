@@ -413,11 +413,7 @@ impl Guard {
             self.alert_failed = send(
                 &format!("{}  ·  {}", level(self.score), self.reason),
                 &body,
-                if self.focus == 0 && std::env::var("XDG_SESSION_TYPE").as_deref() == Ok("x11") {
-                    5
-                } else {
-                    3
-                },
+                if self.focus == 0 { 5 } else { 3 },
                 self.score >= 90,
             )
             .is_err();
@@ -479,7 +475,7 @@ fn send(title: &str, body: &str, view: usize, critical: bool) -> std::io::Result
             "-A",
             match view {
                 2 => "open=View hardware",
-                5 => "open=Review windows",
+                5 => "open=Memory relief",
                 4 => "open=View update",
                 _ => "open=Open Guard",
             },

@@ -40,6 +40,8 @@ unsafe fn section(parent: P, title: &str) -> P {
 }
 pub(super) struct Preferences {
     pub panel: P,
+    pub startup: P,
+    pub quit: P,
     pub apply: P,
     pub reset: P,
     status: P,
@@ -76,6 +78,18 @@ impl Preferences {
         gtk_box_append(panel, scroll);
         let body = gtk_box_new(1, 14);
         gtk_scrolled_window_set_child(scroll, body);
+        let background = section(body, "BACKGROUND MONITORING");
+        let actions = row(background, 0, 12);
+        let hint = label(
+            actions,
+            "Start monitoring when you sign in. Changes here take effect immediately.",
+            "small",
+        );
+        gtk_widget_set_hexpand(hint, 1);
+        gtk_label_set_wrap(hint, 1);
+        let startup = button(actions, "Start at login");
+        class(startup, "quiet");
+        let quit = button(actions, "Quit Pulse Guard");
         let thermal = section(body, "HARDWARE TEMPERATURE");
         let heat = check(
             thermal,
@@ -159,6 +173,8 @@ impl Preferences {
         numbers[3] = seconds;
         let result = Self {
             panel,
+            startup,
+            quit,
             apply,
             reset,
             status,
