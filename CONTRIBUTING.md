@@ -7,7 +7,7 @@ Issues, documentation fixes and small pull requests are welcome. Hardware covera
 Fork the repository, clone your fork and create a branch. On Ubuntu 24.04 install the toolchain and runtime libraries.
 
 ```sh
-sudo apt install cargo rustc rustfmt build-essential libgtk-4-1 libadwaita-1-0 libdbusmenu-glib4 libglib2.0-0t64 libcairo2 libnotify-bin desktop-file-utils curl jq pkexec ca-certificates wmctrl
+sudo apt install cargo rustc rustfmt build-essential libgtk-4-1 libwebkitgtk-6.0-4 libadwaita-1-0 libdbusmenu-glib4 libglib2.0-0t64 libcairo2 libnotify-bin desktop-file-utils curl jq pkexec ca-certificates wmctrl
 cargo fmt --check
 cargo test --locked --offline
 cargo run --locked --offline -- --snapshot
@@ -28,3 +28,7 @@ Quit any existing Pulse Guard process before testing the GUI. Both versions shar
 Keep GTK calls on the main thread. Avoid adding network access, elevated privileges or persistent system logs. Document any new platform dependency. Run the tests and describe what you tested in your pull request.
 
 Before sharing reports, remove usernames, paths, process names, device identifiers and private screenshots. Send security concerns through the route in SECURITY.md.
+
+## Cross-platform development
+
+See [the architecture guide](docs/architecture.md) for the collector contract and platform scope. Run `cargo test --lib --locked --offline` for headless tests. Keep native APIs in the relevant platform module. Test missing readings and counter resets before adding a new sensor. Use synthetic frames for pressure and temperature tests. Native snapshot checks run separately from the Ubuntu package workflow.

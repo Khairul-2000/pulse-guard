@@ -2,19 +2,25 @@
 
 **A Linux desktop monitor that warns about resource pressure and helps you investigate recent slowdowns.**
 
-[Download v0.6.3 beta](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.6.3) · [Report a bug](https://github.com/Khairul-2000/pulse-guard/issues/new/choose) · [Contribute](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
+[Download v0.8.0 beta](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.8.0) · [Report a bug](https://github.com/Khairul-2000/pulse-guard/issues/new/choose) · [Contribute](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
 
 Pulse Guard combines live resource graphs, five minutes of in-memory history and local desktop alerts. It uses Linux pressure measurements and short-term trends. It never closes a window automatically. Window review reads local X11 titles only when requested. No telemetry is uploaded.
 
 ![CPU history and logical processor graphs in Pulse Guard](docs/performance.png)
 
+## Pulse Guard 0.8.0
+
+Run `cargo run --locked --offline` to open the new live dashboard. Select a resource to explore its history, switch between 30 seconds, one minute and five minutes, or pause the display. On Ubuntu, the dashboard runs inside the desktop window. Settings, alerts, updates and task confirmation use GTK controls. Use **Dashboard** to return.
+
+On Windows and macOS, the preview opens in your default browser and shows CPU and memory only. macOS memory is estimated. These platforms have no installer yet. Use `--snapshot` for a one-time terminal report. See the [architecture and porting guide](docs/architecture.md).
+
 ## Install on Ubuntu 24.04 LTS
 
-This public beta targets **64-bit x86 Ubuntu desktop**. Download `pulse-guard_0.6.3_amd64.deb` and `SHA256SUMS` from the same [GitHub release](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.6.3). In the download directory, run
+This public beta targets **64-bit x86 Ubuntu desktop**. Download `pulse-guard_0.8.0_amd64.deb` and `SHA256SUMS` from the same [GitHub release](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.8.0). In the download directory, run
 
 ```sh
 sha256sum -c SHA256SUMS
-sudo apt install ./pulse-guard_0.6.3_amd64.deb
+sudo apt install ./pulse-guard_0.8.0_amd64.deb
 pulse-guard
 ```
 
@@ -24,7 +30,7 @@ Continue only if the checksum reports OK. The checksum checks file integrity. Th
 
 **Upgrading from 0.5.0** — Quit the old tray app and install this package once. Future versions can be installed from **Updates**. To uninstall, disable Start at login, quit and run `sudo apt remove pulse-guard`.
 
-**Upgrading from 0.6.0, 0.6.1 or 0.6.2** — Open **Updates → Check now**, install v0.6.3, approve the Ubuntu prompt and choose **Restart now**.
+**Upgrading from 0.6.x** — Open **Updates → Check now**, install v0.8.0, approve the Ubuntu prompt and choose **Restart now**.
 
 ## Settings and custom rules
 
@@ -72,7 +78,7 @@ The list uses process memory, which can be shared across windows. It cannot meas
 
 ## Background monitoring
 
-- Close the window to hide it. Pulse continues sampling and sending enabled alerts. Hidden startup defers GTK initialization until you open the window. Closing the window keeps the initialized UI in memory but skips redraws.
+- Close the window to hide it. Pulse continues sampling and sending enabled alerts. Hidden startup defers GTK initialization until you open the window. Closing the window releases the WebKit renderer and its private network session. Pulse Guard keeps the GTK controls and five minutes of history for reopening. Sessions that block WebKit isolation use the classic GTK interface.
 - With the window open, the collector samples every second and refreshes GPU and sensor readings every three seconds. Hidden mode samples every 2.5 seconds by default and refreshes GPU, sensors and root capacity every 20 seconds. Brief spikes can be missed. Opening the window restores the faster cadence on the next cycle.
 - The default 2D renderer avoids loading the graphics driver for charts. An explicit GSK_RENDERER environment setting takes precedence.
 - Use the mint waveform in the Ubuntu top bar to show Pulse Guard or quit completely. Opening the launcher again also restores the existing instance. Tray support needs a StatusNotifier host such as Ubuntu AppIndicators. Without a session bus Pulse runs in window-only mode.
@@ -88,7 +94,7 @@ The list uses process memory, which can be shared across windows. It cannot meas
 
 ## Build and test
 
-Use Ubuntu 24.04 with cargo, rustc 1.75+, build-essential, libgtk-4-1, libadwaita-1-0, libglib2.0-0t64, libdbusmenu-glib4, libcairo2, coreutils, curl, jq, pkexec, ca-certificates and wmctrl. Install rustfmt for formatting. No Cargo registry download is required.
+Use Ubuntu 24.04 with cargo, rustc 1.75+, build-essential, libgtk-4-1, libwebkitgtk-6.0-4, libadwaita-1-0, libglib2.0-0t64, libdbusmenu-glib4, libcairo2, coreutils, curl, jq, pkexec, ca-certificates and wmctrl. Install rustfmt for formatting. No Cargo registry download is required.
 
 ```sh
 cargo test --offline

@@ -1,5 +1,5 @@
 use super::*;
-use crate::guard::{level, Guard};
+use pulse_guard_core::guard::{level, Guard};
 pub(super) struct Dashboard {
     pub panel: P,
     pub alert: P,

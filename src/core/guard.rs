@@ -1,20 +1,13 @@
+use crate::{Alert, Destination};
 // Pulse Guard uses available memory, blocked time and process deltas.
 // A score is an ordinal severity, never a probability.
 use crate::engine::{pct, size, Frame, Task, Value};
 use std::{
     collections::{HashMap, VecDeque},
-    process::Command,
     time::Instant,
 };
 
 const MIB: f64 = 1048576.;
-pub fn pressure(s: &str) -> Value {
-    s.lines()
-        .find(|l| l.starts_with("some "))?
-        .split_whitespace()
-        .find_map(|x| x.strip_prefix("avg10=")?.parse::<f64>().ok())
-        .filter(|v| (0.0..=100.0).contains(v))
-}
 pub fn level(n: u8) -> &'static str {
     match n {
         0..=29 => "Healthy",
@@ -188,7 +181,6 @@ pub struct Guard {
 }
 impl Guard {
     pub fn configure(&mut self, settings: crate::settings::Settings) {
-        settings.activate();
         if self.settings.rules != settings.rules
             || self.settings.apps != settings.apps
             || self.settings.app_seconds != settings.app_seconds
@@ -202,7 +194,8 @@ impl Guard {
         self.invalid_settings = false;
         self.settings = settings;
     }
-    pub fn update(&mut self, f: &Frame, time: &str) {
+    pub fn update(&mut self, f: &Frame, time: &str) -> Vec<Alert> {
+        let mut alerts = Vec::new();
         let t = f.at;
         if f.gap {
             self.heat = Default::default();
@@ -357,7 +350,7 @@ impl Guard {
             self.prev = Some(class);
         }
         self.quiet = self.settings.silent(&f.tasks);
-        let alerts = self.rules.check(
+        let matches = self.rules.check(
             &self.settings,
             t,
             [
@@ -372,9 +365,9 @@ impl Guard {
             self.quiet,
             self.muted,
         );
-        if !alerts.is_empty() {
-            let critical = alerts.iter().any(|a| a.0);
-            let messages: Vec<_> = alerts
+        if !matches.is_empty() {
+            let critical = matches.iter().any(|a| a.0);
+            let messages: Vec<_> = matches
                 .into_iter()
                 .map(|(urgent, msg)| {
                     let msg = if urgent {
@@ -387,17 +380,16 @@ impl Guard {
                 })
                 .collect();
             self.events.truncate(20);
-            self.alert_failed = send(
+            alerts.push(Alert::new(
                 if critical {
                     "Critical · Custom rules"
                 } else {
                     "Pulse Guard · Custom rules"
                 },
                 &messages.join("\n"),
-                3,
+                Destination::Guard,
                 critical,
-            )
-            .is_err();
+            ));
         }
         if self.gate.check(
             t,
@@ -410,13 +402,16 @@ impl Guard {
             } else {
                 self.advice.clone()
             };
-            self.alert_failed = send(
+            alerts.push(Alert::new(
                 &format!("{}  ·  {}", level(self.score), self.reason),
                 &body,
-                if self.focus == 0 { 5 } else { 3 },
+                if self.focus == 0 {
+                    Destination::MemoryRelief
+                } else {
+                    Destination::Guard
+                },
                 self.score >= 90,
-            )
-            .is_err();
+            ));
         }
         if self.settings.heat && f.fresh_sensors {
             if let Some((level, detail)) =
@@ -431,13 +426,12 @@ impl Guard {
                 self.events
                     .push_front(format!("{time}     {title} · {detail}"));
                 self.events.truncate(20);
-                self.alert_failed = send(
+                alerts.push(Alert::new(
                     title,
                     &format!("{detail}\nReduce heavy work and check cooling."),
-                    2,
+                    Destination::Hardware,
                     level == 2,
-                )
-                .is_err();
+                ));
             }
         }
         if let Some((level, detail)) = &self.heat.current {
@@ -447,69 +441,13 @@ impl Guard {
                 "Reduce heavy work and check cooling. Review the sensors in Hardware.".into();
             self.process = "Temperature alerts use fresh sensor readings.".into();
         }
+        alerts
     }
 }
-pub static NOTIFICATION_VIEW: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
-pub fn notify(title: &str, body: &str) -> std::io::Result<()> {
-    notify_action(title, body, 0)
-}
-pub fn notify_action(title: &str, body: &str, view: usize) -> std::io::Result<()> {
-    send(title, body, view, false)
-}
-fn send(title: &str, body: &str, view: usize, critical: bool) -> std::io::Result<()> {
-    let mut cmd = Command::new("/usr/bin/notify-send");
-    if critical {
-        cmd.args(["-u", "critical"]);
-    }
-    cmd.args([
-        "-a",
-        "Pulse Guard",
-        "-i",
-        "utilities-system-monitor",
-        "-t",
-        "10000",
-    ]);
-    if view != 0 {
-        cmd.args([
-            "-A",
-            match view {
-                2 => "open=View hardware",
-                5 => "open=Memory relief",
-                4 => "open=View update",
-                _ => "open=Open Guard",
-            },
-        ]);
-    }
-    let child = cmd
-        .args(["--", title, body])
-        .stdout(std::process::Stdio::piped())
-        .spawn()?;
-    std::thread::spawn(move || {
-        if let Ok(out) = child.wait_with_output() {
-            if out.status.success() && out.stdout == b"open\n" {
-                NOTIFICATION_VIEW.store(view, std::sync::atomic::Ordering::Relaxed)
-            } else if !out.status.success() {
-                eprintln!("Desktop notification could not be delivered")
-            }
-        }
-    });
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::time::Duration;
-    #[test]
-    fn psi_parsing() {
-        assert_eq!(
-            pressure("some avg10=2.31 avg60=0.00\nfull avg10=1.11"),
-            Some(2.31)
-        );
-        assert_eq!(pressure("full avg10=1"), None);
-        assert_eq!(pressure("some avg10=NaN"), None)
-    }
     #[test]
     fn gradual_loss() {
         let mut trend = Trend::default();

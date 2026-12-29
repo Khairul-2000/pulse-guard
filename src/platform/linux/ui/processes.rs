@@ -1,5 +1,5 @@
 use super::*;
-use crate::end_task;
+use crate::platform::end_task;
 pub const COUNT: usize = 25;
 pub struct Processes {
     pub rows: [P; COUNT],
@@ -79,6 +79,19 @@ impl Processes {
             selected: None,
             result: String::new(),
         }
+    }
+    // GtkSearchEntry emits a delayed change after the dashboard fills the PID.
+    pub fn reviewing(&self, query: &[u8]) -> bool {
+        self.pending
+            && self
+                .selected
+                .as_ref()
+                .is_some_and(|p| p.pid.to_string().as_bytes() == query)
+    }
+    pub fn review(&mut self, task: Task) {
+        self.clear();
+        self.selected = Some(task);
+        self.pending = true;
     }
     pub fn clear(&mut self) {
         self.selected = None;

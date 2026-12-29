@@ -544,7 +544,7 @@ impl Updates {
                         self.status = format!("Pulse Guard v{} is available.", r.name);
                         if (!automatic || self.auto)
                             && self.notified != r.name
-                            && crate::guard::notify_action(
+                            && crate::platform::notifications::notify_action(
                                 "Pulse Guard update available",
                                 &format!(
                                     "Version {} is ready. Open Updates to review and install.",

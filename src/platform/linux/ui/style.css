@@ -1,12 +1,12 @@
-.page { background: #101216; color: #f2f4f6; font-feature-settings: "tnum"; }
-.top { padding: 13px 25px; background: #16181e; border-bottom: 1px solid #292c34; }
+.page { background: #0c1016; color: #f2f4f6; font-feature-settings: "tnum"; }
+.top { padding: 13px 25px; background: #11161e; border-bottom: 1px solid #292c34; }
 .brand { font-size: 24px; font-weight: 800; margin-right: 16px; letter-spacing: -0.8px; }
 .status { color: #76e3c0; font-size: 13px; }
 button { border-radius: 10px; background: transparent; box-shadow:none; color: #afb4c1; padding: 8px 14px; font-weight:600; }
 button:hover { background: #282c35; color:white; }
 button.selected { background: #2e343e; color: #fff; }
 .top button.selected { color: #80eed0; background:#203732; }
-.side { padding: 28px 13px 0; background: #16181e; border-right: 1px solid #292c34; }
+.side { padding: 28px 13px 0; background: #11161e; border-right: 1px solid #292c34; }
 .eyebrow,.kicker { font-size: 11px; letter-spacing: 1.5px; color: #9ca4b5; font-weight: bold; }
 .eyebrow { margin: 0 12px 9px; }
 .tile { padding: 11px 12px; border-radius: 13px; }
@@ -22,7 +22,7 @@ button.selected { background: #2e343e; color: #fff; }
 .main { padding: 24px 29px; }
 .titlebig { font-size: 29px; font-weight: 750; letter-spacing: -0.6px; }
 .model { font-size: 14px; }
-.plot,.panel,.fact,.activity,.suggest { background: #1b1e25; border-radius: 15px; border: 1px solid #2a2e38; }
+.plot,.panel,.fact,.activity,.suggest { background: #161c26; border-radius: 15px; border: 1px solid #262f3d; }
 .plot { padding: 14px 18px; }
 .reading { font-size: 21px; font-weight: 650; }
 .fact { padding: 14px 16px; }
@@ -38,7 +38,7 @@ button.selected { background: #2e343e; color: #fff; }
 .danger {color:#ff858e;}
 .suggest,.activity {padding: 16px 20px;}
 .suggest .kicker {color:#b8a6ff;}
-button.primary {background:#81e7c5; color:#10251f; padding: 9px 20px;}
+button.primary {background:#55dfbe; color:#10251f; padding: 9px 20px;}
 button.primary:hover {background:#aaf5db;}
 button.switch {background:#273e38; color:#8ae9cb;}
 button.quiet {border:1px solid #363a45;}

@@ -8,9 +8,11 @@ mod preferences;
 mod processes;
 #[path = "tray.rs"]
 mod tray;
+mod web;
 // Bind only the GTK 4, Libadwaita, GLib and Cairo functions used by this window.
 // GTK objects stay on the main thread. The worker sends owned snapshots only.
-use crate::engine::*;
+use super::{notifications, Sampler};
+use pulse_guard_core::{engine::*, Collector, Mode};
 use std::{
     ffi::{c_void, CStr, CString},
     ptr::null_mut as nil,
@@ -33,8 +35,10 @@ extern "C" {
     fn gtk_window_set_default_size(w: P, x: i32, y: i32);
     fn gtk_window_set_child(w: P, c: P);
     fn gtk_window_present(w: P);
+    fn gtk_window_set_focus(w: P, focus: P);
     fn gtk_box_new(vertical: i32, spacing: i32) -> P;
     fn gtk_box_append(w: P, c: P);
+    fn gtk_box_remove(w: P, child: P);
     fn gtk_box_set_homogeneous(w: P, on: i32);
     fn gtk_label_new(s: Str) -> P;
     fn gtk_label_set_text(w: P, s: Str);
@@ -161,6 +165,11 @@ const KEYS: [[&str; 4]; 5] = [
     ["Temperature", "Power draw", "VRAM capacity", "VRAM free"],
 ];
 struct Ui {
+    web: P,
+    shell: P,
+    side: P,
+    native: P,
+    back: P,
     win: P,
     main_loop: P,
     startup: P,
@@ -259,9 +268,21 @@ unsafe fn active(w: P, on: bool) {
 }
 impl Ui {
     unsafe fn render(&mut self) {
+        if HIDDEN.load(Ordering::Relaxed) {
+            return;
+        }
         let Some(last) = self.history.0.back() else {
             return;
         };
+        let home = self.view == web::HOME;
+        if !self.web.is_null() {
+            gtk_widget_set_visible(self.web, home as i32);
+        }
+        gtk_widget_set_visible(self.native, (!home) as i32);
+        if home {
+            web::push(self, last);
+            return;
+        }
         let f = self
             .history
             .0
@@ -271,6 +292,11 @@ impl Ui {
         let past = f.at != last.at;
         if !past {
             self.chosen = None;
+        }
+        let history_tools = self.web.is_null() || self.view == 0 || past;
+        gtk_widget_set_visible(self.side, history_tools as i32);
+        for tab in &self.tabs[..5] {
+            gtk_widget_set_visible(*tab, history_tools as i32);
         }
         for i in 0..5 {
             let v = match i {
@@ -437,18 +463,18 @@ impl Ui {
 // Keep tray startup independent of GTK. Transfer the live state into the
 // dashboard on first open, preserving alerts, history and trend baselines.
 struct Session {
-    updates: crate::updates::Updates,
+    updates: crate::platform::updates::Updates,
     bus: P,
     main_loop: P,
     ui: P,
     rx: Receiver<Frame>,
     history: History,
-    guard: crate::guard::Guard,
+    guard: pulse_guard_core::guard::Guard,
 }
 use std::sync::atomic::{AtomicBool, Ordering};
 static HIDDEN: AtomicBool = AtomicBool::new(true);
 unsafe extern "C" fn tick(data: P) -> i32 {
-    let page = crate::guard::NOTIFICATION_VIEW.swap(0, Ordering::Relaxed);
+    let page = crate::platform::notifications::NOTIFICATION_VIEW.swap(0, Ordering::Relaxed);
     if page != 0 {
         show(data);
         let ui = &mut *((*(data as *const Session)).ui as *mut Ui);
@@ -463,7 +489,7 @@ unsafe extern "C" fn tick(data: P) -> i32 {
     if session.ui.is_null() {
         session.updates.poll();
         while let Ok(f) = session.rx.try_recv() {
-            session.guard.update(&f, &stamp(&f));
+            notifications::evaluate(&mut session.guard, &f, &stamp(&f));
             session.history.push(f);
         }
         return 1;
@@ -474,7 +500,7 @@ unsafe extern "C" fn tick(data: P) -> i32 {
         u.controls.render()
     }
     while let Ok(f) = session.rx.try_recv() {
-        u.dash.guard.update(&f, &stamp(&f));
+        notifications::evaluate(&mut u.dash.guard, &f, &stamp(&f));
         u.history.push(f);
         changed = true
     }
@@ -492,6 +518,13 @@ unsafe extern "C" fn tick(data: P) -> i32 {
 unsafe extern "C" fn action(w: P, data: P) {
     let u = &mut *(data as *mut Ui);
     let tasks = u.history.0.back().map_or(&[][..], |f| f.tasks.as_slice());
+    if w == u.back {
+        u.view = web::HOME;
+        u.chosen = None;
+        u.proc.clear();
+        u.render();
+        return;
+    }
     if u.preferences.clicked(w, &mut u.dash.guard) || u.controls.clicked(w, tasks) {
         return;
     }
@@ -506,7 +539,12 @@ unsafe extern "C" fn action(w: P, data: P) {
         u.render();
         return;
     }
-    u.proc.clear();
+    let from_review = w == u.search
+        && u.proc
+            .reviewing(CStr::from_ptr(gtk_editable_get_text(u.search)).to_bytes());
+    if !from_review {
+        u.proc.clear();
+    }
     if w == u.pages[0] {
         u.page = u.page.saturating_sub(1)
     } else if w == u.pages[1] {
@@ -519,14 +557,14 @@ unsafe extern "C" fn action(w: P, data: P) {
         return;
     }
     if w == u.startup {
-        startup_label(w, crate::startup::toggle());
+        startup_label(w, crate::platform::startup::toggle());
         return;
     }
     if w == u.dash.alert {
         u.dash.guard.muted = !u.dash.guard.muted
     }
     if w == u.dash.test {
-        u.dash.guard.alert_failed = crate::guard::notify(
+        u.dash.guard.alert_failed = crate::platform::notifications::notify(
             "Pulse Guard • Test alert",
             "Notifications are working. This is a test only.",
         )
@@ -734,14 +772,24 @@ unsafe fn show(data: P) {
         session.ui = build(session);
     }
     let u = &mut *(session.ui as *mut Ui);
+    if u.web.is_null() && web::available() {
+        u.web = web::build(u.shell, &u.history);
+        web::connect_view(u.web, session.ui);
+    }
     u.chosen = None;
-    u.view = 3;
+    u.view = if u.web.is_null() { 0 } else { web::HOME };
     u.render();
     gtk_window_present(u.win)
 }
-unsafe extern "C" fn close(win: P, _: P) -> i32 {
+unsafe extern "C" fn close(win: P, data: P) -> i32 {
     HIDDEN.store(true, Ordering::Relaxed);
     gtk_widget_set_visible(win, 0);
+    let u = &mut *(data as *mut Ui);
+    if !u.web.is_null() {
+        let old = std::mem::replace(&mut u.web, nil());
+        gtk_window_set_focus(win, nil());
+        web::release(u.shell, old);
+    }
     1
 }
 unsafe extern "C" fn brand(_: P, cr: P, _: i32, h: i32, _: P) {
@@ -761,14 +809,19 @@ unsafe extern "C" fn no_bus_close(_: P, l: P) -> i32 {
 pub fn run() {
     unsafe {
         let background = std::env::args().any(|s| s == "--background");
-        let Some(bus) = tray::primary(background) else {
+        let preview = std::env::var_os("PULSE_GUARD_PREVIEW").is_some();
+        let Some(bus) = (if preview {
+            Some(nil())
+        } else {
+            tray::primary(background)
+        }) else {
             return;
         };
         let main_loop = g_main_loop_new(nil(), 0);
         let (tx, rx) = mpsc::sync_channel(3);
-        let mut guard = crate::guard::Guard::default();
-        if let Some(settings) = crate::settings::Settings::load() {
-            guard.configure(settings)
+        let mut guard = pulse_guard_core::guard::Guard::default();
+        if let Some(settings) = super::config::load() {
+            super::config::apply(&mut guard, settings)
         } else {
             guard.invalid_settings = true
         }
@@ -778,11 +831,18 @@ pub fn run() {
             loop {
                 let now = Instant::now();
                 let hidden = HIDDEN.load(Ordering::Relaxed);
-                if tx.send(sampler.sample_mode(hidden)).is_err() {
+                if tx
+                    .send(sampler.sample(if hidden {
+                        Mode::Background
+                    } else {
+                        Mode::Foreground
+                    }))
+                    .is_err()
+                {
                     break;
                 }
                 let interval = Duration::from_millis(if hidden {
-                    crate::settings::INTERVAL.load(Ordering::Relaxed)
+                    super::config::INTERVAL.load(Ordering::Relaxed)
                 } else {
                     1000
                 });
@@ -790,7 +850,7 @@ pub fn run() {
             }
         });
         let data = Box::into_raw(Box::new(Session {
-            updates: crate::updates::Updates::load(),
+            updates: crate::platform::updates::Updates::load(),
             bus,
             main_loop,
             ui: nil(),
@@ -815,14 +875,31 @@ unsafe fn build(session: &mut Session) -> P {
     gtk_css_provider_load_from_data(css, c(include_str!("style.css")).as_ptr(), -1);
     gtk_style_context_add_provider_for_display(gdk_display_get_default(), css, 600);
     let win = gtk_window_new();
-    gtk_window_set_title(win, c("Pulse Guard").as_ptr());
+    let preview = std::env::var_os("PULSE_GUARD_PREVIEW").is_some();
+    gtk_window_set_title(
+        win,
+        c(if preview {
+            "Pulse Guard · 0.8.0 Preview"
+        } else {
+            "Pulse Guard"
+        })
+        .as_ptr(),
+    );
     adw_style_manager_set_color_scheme(adw_style_manager_get_default(), 4);
-    gtk_window_set_default_size(win, 1120, 775);
-    let root = gtk_box_new(1, 0);
+    gtk_window_set_default_size(win, 1240, 820);
+    let shell = gtk_box_new(1, 0);
+    gtk_window_set_child(win, shell);
+    let web = nil();
+    let root = row(shell, 1, 0);
+    gtk_widget_set_vexpand(root, 1);
+    gtk_widget_set_visible(root, 0);
     class(root, "page");
-    gtk_window_set_child(win, root);
+
     let head = row(root, 0, 8);
     class(head, "top");
+    let back = button(head, "‹  Dashboard");
+    class(back, "switch");
+    gtk_widget_set_visible(back, web::available() as i32);
     let logo = gtk_drawing_area_new();
     gtk_widget_set_size_request(logo, 35, 32);
     gtk_box_append(head, logo);
@@ -875,7 +952,15 @@ unsafe fn build(session: &mut Session) -> P {
     });
     label(
         side,
-        &format!("v{}    ·    Close to tray", crate::updates::VERSION),
+        &format!(
+            "v{}    ·    {}",
+            crate::platform::updates::VERSION,
+            if session.bus.is_null() {
+                "Close to quit"
+            } else {
+                "Close to tray"
+            }
+        ),
         "foot",
     );
     let preferences = preferences::Preferences::build(content, &session.guard);
@@ -883,7 +968,12 @@ unsafe fn build(session: &mut Session) -> P {
     let controls = controls::Controls::build(content, std::mem::take(&mut session.updates));
     gtk_widget_set_vexpand(foot, 1);
     let startup = preferences.startup;
-    startup_label(startup, crate::startup::enabled());
+    if preview {
+        gtk_widget_set_sensitive(startup, 0);
+        gtk_button_set_label(startup, c("Startup disabled in preview").as_ptr());
+    } else {
+        startup_label(startup, crate::platform::startup::enabled());
+    }
     let quit = preferences.quit;
     class(quit, "quit");
     let mut dash = dashboard::Dashboard::build(content);
@@ -963,6 +1053,11 @@ unsafe fn build(session: &mut Session) -> P {
     let actions = [dash.alert, dash.review, dash.test];
     let ring = dash.ring;
     let data = Box::into_raw(Box::new(Ui {
+        web,
+        shell,
+        side,
+        native: root,
+        back,
         win,
         main_loop,
         startup,
@@ -1005,6 +1100,7 @@ unsafe fn build(session: &mut Session) -> P {
         pages,
         page: 0,
     })) as P;
+
     (*(data as *const Ui)).controls.connect_all(data);
     let process_ui = &(*(data as *const Ui)).proc;
     for w in cards
@@ -1016,6 +1112,7 @@ unsafe fn build(session: &mut Session) -> P {
         .chain([process_ui.end, process_ui.cancel, process_ui.confirm])
         .chain([
             live,
+            back,
             startup,
             quit,
             (*(data as *const Ui)).preferences.apply,
@@ -1039,7 +1136,6 @@ unsafe fn build(session: &mut Session) -> P {
         connect(win, "close-request", close as P, data);
     } else {
         connect(win, "close-request", no_bus_close as P, main_loop);
-        set(foot, "No tray  ·  Close to quit")
     }
     data
 }

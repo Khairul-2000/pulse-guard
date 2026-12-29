@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.0 · Live dashboard and lighter tray monitoring
+
+- Release the web renderer on close and rebuild charts from the monitoring history on reopen.
+- Introduce a shared live dashboard with resource cards, history ranges and a pause control.
+- Bring health, temperatures and top processes together on Ubuntu. Keep task confirmation in GTK.
+- Open local CPU and memory dashboards in the default browser on Windows and macOS.
+
+## 0.7.0 · Architecture preview
+
+- Share the Rust sampling interface, history, risk scoring, prediction, alert rules and thermal monitoring across platforms.
+- Separate the Ubuntu desktop, settings files, hardware access, updates and process actions from the portable library.
+- Add experimental Windows and macOS CPU and memory snapshots with native CI checks. Ubuntu remains the desktop target.
+
 ## 0.6.3 · End task and Wayland memory relief
 
 - Select a live row in **Processes** and choose **End task**. Review the name and PID, then choose **Confirm end** or **Cancel**. Pulse Guard checks ownership and identity and blocks key desktop processes.

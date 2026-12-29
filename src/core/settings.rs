@@ -1,12 +1,5 @@
 use crate::engine::Task;
-use std::{
-    fs,
-    path::{Path, PathBuf},
-    sync::atomic::{AtomicU64, Ordering},
-    time::Instant,
-};
-
-pub static INTERVAL: AtomicU64 = AtomicU64::new(2500);
+use std::time::Instant;
 pub const METRICS: [&str; 5] = [
     "CPU usage",
     "Memory usage",
@@ -76,17 +69,6 @@ fn names(input: &str) -> Result<Vec<String>, String> {
     }
     Ok(out)
 }
-fn path() -> Option<PathBuf> {
-    let dir = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .or_else(|| {
-            std::env::var_os("HOME")
-                .map(|h| PathBuf::from(h).join(".config"))
-                .filter(|p| p.is_absolute())
-        })?;
-    Some(dir.join("pulse-guard/settings-v1"))
-}
 impl Settings {
     pub fn app_text(&self) -> String {
         self.apps
@@ -127,10 +109,7 @@ impl Settings {
                 .iter()
                 .any(|s| tasks.iter().any(|p| s.eq_ignore_ascii_case(&p.name)))
     }
-    pub fn activate(&self) {
-        INTERVAL.store(self.interval, Ordering::Relaxed);
-    }
-    fn encode(&self) -> String {
+    pub fn encode(&self) -> String {
         let mut out = format!(
             "{} {} {} {} {}\n",
             self.cooldown, self.horizon, self.interval, self.quiet, self.app_seconds
@@ -149,7 +128,7 @@ impl Settings {
             self.heat
         )
     }
-    fn parse(raw: &str) -> Option<Self> {
+    pub fn parse(raw: &str) -> Option<Self> {
         let mut lines = raw.lines();
         let [cool, horizon, interval, quiet, duration]: [&str; 5] = lines
             .next()?
@@ -196,35 +175,6 @@ impl Settings {
             s.heat = heat.parse().ok()?;
         }
         lines.next().is_none().then_some(s)
-    }
-    pub fn load() -> Option<Self> {
-        match fs::read_to_string(path()?) {
-            Ok(raw) => Self::parse(&raw),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(Self::default()),
-            _ => None,
-        }
-    }
-    pub fn save(&self) -> Result<(), String> {
-        self.write(&path().ok_or("No configuration directory available.")?)
-            .map_err(|e| format!("Could not save settings. {e}"))
-    }
-    fn write(&self, path: &Path) -> std::io::Result<()> {
-        use std::{io::Write, os::unix::fs::OpenOptionsExt};
-        fs::create_dir_all(path.parent().unwrap())?;
-        let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
-        let mut f = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&tmp)?;
-        let result = f
-            .write_all(self.encode().as_bytes())
-            .and_then(|_| f.sync_all())
-            .and_then(|_| fs::rename(&tmp, path));
-        if result.is_err() {
-            let _ = fs::remove_file(tmp);
-        }
-        result
     }
 }
 
@@ -356,17 +306,7 @@ mod tests {
         s.rules[4].enabled = true;
         s.interval = 3000;
         s.quiet = true;
-        let dir = std::env::temp_dir().join(format!("pulse-settings-test-{}", std::process::id()));
-        fs::create_dir(&dir).unwrap();
-        let file = dir.join("settings");
-        Settings::default().write(&file).unwrap();
-        s.write(&file).unwrap();
-        assert_eq!(
-            Settings::parse(&fs::read_to_string(&file).unwrap()),
-            Some(s.clone())
-        );
-        fs::remove_file(file).unwrap();
-        fs::remove_dir(dir).unwrap();
+        assert_eq!(Settings::parse(&s.encode()), Some(s.clone()));
         assert!(Settings::parse(&s.encode().replace("3000", "0")).is_none());
         assert!(Settings::parse("incomplete").is_none());
         for bad in [

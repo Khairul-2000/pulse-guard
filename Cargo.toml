@@ -1,11 +1,15 @@
 [package]
 name = "pulse-guard"
-version = "0.6.3"
+version = "0.8.0"
 edition = "2021"
 rust-version = "1.75"
-description = "Linux desktop resource monitor with early memory pressure warnings"
+description = "Cross-platform resource monitor with early memory pressure warnings"
 repository = "https://github.com/Khairul-2000/pulse-guard"
 license = "GPL-3.0-only"
 
 [profile.release]
 strip = true
+
+[lib]
+name = "pulse_guard_core"
+path = "src/core/lib.rs"

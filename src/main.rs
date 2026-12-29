@@ -1,54 +1,76 @@
-mod end_task;
-mod engine;
-mod guard;
-mod hardware;
-mod relief;
-mod settings;
-mod startup;
-mod thermal;
-mod ui;
-mod updates;
+mod dashboard;
+use pulse_guard_core::{engine, Collector, Mode};
 use std::{thread, time::Duration};
+#[cfg(target_os = "linux")]
+#[path = "platform/linux/mod.rs"]
+mod platform;
+#[cfg(target_os = "windows")]
+#[path = "platform/windows.rs"]
+mod platform;
+#[cfg(target_os = "macos")]
+#[path = "platform/macos.rs"]
+mod platform;
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+compile_error!(
+    "Unsupported platform for the Pulse Guard app. Build the shared library with --lib."
+);
+
+fn snapshot(mut sampler: impl Collector) {
+    sampler.sample(Mode::Foreground);
+    thread::sleep(Duration::from_secs(1));
+    let f = sampler.sample(Mode::Foreground);
+    println!(
+        "CPU {}   Memory {}   Disk {}   Network {}\n{}",
+        engine::pct(f.values[0]),
+        engine::pct(f.values[1]),
+        engine::rate(f.values[2]),
+        engine::rate(f.values[3]),
+        f.devices
+    );
+    #[cfg(target_os = "linux")]
+    println!("{} processes", f.tasks.len());
+    #[cfg(not(target_os = "linux"))]
+    if f.values[0].is_none() || f.values[1].is_none() {
+        eprintln!("Incomplete CPU or memory snapshot.");
+        std::process::exit(1)
+    }
+}
 fn main() {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if args.iter().any(|a| a == "--version" || a == "-V") {
-        println!("Pulse Guard {} (public beta)", env!("CARGO_PKG_VERSION"));
+        println!(
+            "Pulse Guard {} ({})",
+            env!("CARGO_PKG_VERSION"),
+            if cfg!(target_os = "linux") {
+                "public beta"
+            } else {
+                "desktop preview"
+            }
+        );
         return;
     }
     if args.iter().any(|a| a == "--help" || a == "-h") {
+        #[cfg(target_os = "linux")]
         println!("Usage: pulse-guard [--background | --snapshot | --version | --help]\nRun without arguments to open the desktop dashboard.");
+        #[cfg(not(target_os = "linux"))]
+        println!("Usage: pulse-guard [--snapshot | --version | --help]\nRun without arguments for the local CPU and memory dashboard.");
         return;
     }
-    if args.len() > 1
-        || args
-            .iter()
-            .any(|a| a != "--background" && a != "--snapshot")
-    {
-        eprintln!("Run pulse-guard --help for supported options.");
-        std::process::exit(2)
+    if args.len() == 1 && args[0] == "--snapshot" {
+        return snapshot(platform::Sampler::new());
     }
-    if args.iter().any(|a| a == "--snapshot") {
-        let mut sampler = engine::Sampler::new();
-        sampler.sample();
-        thread::sleep(Duration::from_secs(1));
-        let f = sampler.sample();
-        println!(
-            "CPU {}   Memory {}   Disk {}   Network {}\n{}\n{} processes",
-            engine::pct(f.values[0]),
-            engine::pct(f.values[1]),
-            engine::rate(f.values[2]),
-            engine::rate(f.values[3]),
-            f.devices,
-            f.tasks.len()
-        );
-    } else {
-        // Avoid loading the dedicated graphics stack for simple 2D charts.
-        if std::env::var_os("GSK_RENDERER").is_none() {
-            std::env::set_var("GSK_RENDERER", "cairo");
-            if std::env::var_os("GDK_DEBUG").is_none() {
-                std::env::set_var("GDK_DEBUG", "gl-disable,vulkan-disable");
-            }
+    #[cfg(target_os = "linux")]
+    if args.is_empty() || args.len() == 1 && args[0] == "--background" {
+        return platform::desktop();
+    }
+    #[cfg(not(target_os = "linux"))]
+    if args.is_empty() {
+        if let Err(e) = dashboard::browser::run(platform::Sampler::new()) {
+            eprintln!("Dashboard failed. {e}");
+            std::process::exit(1)
         }
-        ui::run()
+        return;
     }
+    eprintln!("Run pulse-guard --help for supported options.");
+    std::process::exit(2)
 }

@@ -1,5 +1,5 @@
 use super::*;
-use crate::settings::{Rule, Settings, METRICS, UNITS};
+use pulse_guard_core::settings::{Rule, Settings, METRICS, UNITS};
 extern "C" {
     fn gtk_spin_button_new_with_range(min: f64, max: f64, step: f64) -> P;
     fn gtk_spin_button_set_value(w: P, v: f64);
@@ -52,7 +52,7 @@ pub(super) struct Preferences {
     lists: [P; 3],
 }
 impl Preferences {
-    pub unsafe fn build(parent: P, guard: &crate::guard::Guard) -> Self {
+    pub unsafe fn build(parent: P, guard: &pulse_guard_core::guard::Guard) -> Self {
         let panel = row(parent, 1, 12);
         class(panel, "main");
         gtk_widget_set_hexpand(panel, 1);
@@ -235,10 +235,10 @@ impl Preferences {
                 .into_owned()
         });
         s.lists(&apps, &excluded, &games)?;
-        s.save()?;
+        crate::platform::config::save(&s)?;
         Ok(s)
     }
-    pub unsafe fn clicked(&self, w: P, g: &mut crate::guard::Guard) -> bool {
+    pub unsafe fn clicked(&self, w: P, g: &mut pulse_guard_core::guard::Guard) -> bool {
         if w == self.reset {
             self.fill(&Settings::default());
             set(
@@ -248,7 +248,7 @@ impl Preferences {
         } else if w == self.apply {
             match self.read() {
                 Ok(settings) => {
-                    g.configure(settings);
+                    crate::platform::config::apply(g, settings);
                     self.fill(&g.settings);
                     set(
                         self.status,

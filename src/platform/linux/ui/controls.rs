@@ -1,5 +1,5 @@
 use super::*;
-use crate::{
+use crate::platform::{
     relief::{list, Window},
     updates::{Updates, VERSION},
 };

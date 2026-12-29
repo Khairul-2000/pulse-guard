@@ -1,0 +1,307 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Pulse Guard</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0c1016;--side:#11161e;--card:#161c26;--edge:#262f3d;--fg:#eef3fb;--sub:#98a6bb;--mint:#55dfbe;--soft:#1c3936;--danger:#ff888d;--r:16px;--gap:16px}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 Inter,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;display:flex;height:100vh;overflow:hidden}
+h1,h2,h3,p{margin:0}h1{font-size:27px;letter-spacing:-.85px;font-weight:670}h2{font-size:16px;font-weight:620;letter-spacing:-.25px}h3{font-size:14px;font-weight:570}
+button,input,select{color:inherit;font:inherit;background:none;border:0;outline-offset:3px}
+button{cursor:pointer;padding:0;text-align:left;transition:background .15s,color .15s}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--mint)}
+svg.i{width:19px;height:19px;stroke-width:1.75;flex:none;vertical-align:middle}
+.flex,.spread,.nav,.logo,.actions,.tag{display:flex;align-items:center;gap:10px}.spread{justify-content:space-between}.grow{flex:1;min-width:0}
+aside{width:202px;background:var(--side);border-right:1px solid var(--edge);padding:25px 14px 19px;display:flex;flex:none;flex-direction:column;overflow:auto}
+.logo{font-size:19px;font-weight:700;letter-spacing:-.65px;margin:0 5px 30px;white-space:nowrap}
+.mark{color:#082723;width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:var(--mint);box-shadow:0 0 22px #41eaba12}
+.mark svg.i{width:27px;height:27px;stroke-width:2.2}
+.eyebrow{font-size:10px;color:#8494ac;font-weight:650;letter-spacing:1.4px;text-transform:uppercase;margin:0 12px 10px}
+.nav{height:42px;border-radius:10px;padding:0 13px;width:100%;gap:13px;font-weight:510;font-size:13.5px;margin-bottom:4px;color:#b0bdcf}
+.nav:hover,.btn:hover,tbody tr[data-id]:hover,.hover:hover{background:#202937;color:white}
+.nav.active{background:var(--soft);color:var(--mint);font-weight:620}
+.nav .i{width:18px}.nav i{margin-left:auto}
+hr{border:0;border-top:1px solid var(--edge);margin:19px 5px}
+#bottom{margin-top:auto;padding-top:24px}
+.version{padding:0 12px;color:var(--sub);font-size:12px;display:flex;gap:6px;align-items:center}.version span{margin-left:auto;color:#8190a7}
+main{flex:1;overflow:auto;min-width:0;scrollbar-width:thin;scrollbar-color:#35404e transparent}
+.wrap{max-width:1580px;margin:auto;padding:23px clamp(18px,2.25vw,40px) 26px}
+header{margin-bottom:20px}.actions{gap:12px}
+.small,small,.muted{color:var(--sub);font-size:12px}.small{font-size:12.5px}
+.ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.dot{display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;box-shadow:0 0 9px #53e1be47}
+.tag{color:var(--mint);gap:7px;font-size:12px;font-weight:600;white-space:nowrap}
+.segment,.btn,input,select{border:1px solid #303b4a;background:var(--card);border-radius:9px;font-size:12.5px}
+.segment{display:flex;padding:3px;gap:2px}.segment button{padding:4px 11px;color:var(--sub);font-weight:550;border-radius:6px;text-align:center;white-space:nowrap}
+.segment button.active{background:#303c4d;color:#f1f6ff}.btn{padding:8px 13px;display:inline-flex;align-items:center;gap:7px;font-weight:540;justify-content:center}
+.btn .i,.link .i{width:15px;height:15px}.btn.icon{height:34px;width:35px;padding:0}
+.link{color:var(--mint);font-size:12px;font-weight:550;display:inline-flex;align-items:center;gap:5px}.link:hover{text-decoration:underline}
+.stack{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
+.grid{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1.94fr) minmax(258px,1fr)}
+.card{background:var(--card);border:1px solid var(--edge);border-radius:var(--r);padding:18px 20px;min-width:0;overflow:hidden}
+.card:has(.chart){position:relative}
+.hover{transition:background .16s,border .16s;cursor:pointer}.hover:hover{border-color:#3c4b5e}
+.value{font-size:29px;line-height:1.16;letter-spacing:-1px;font-weight:610;margin:11px 0 5px}.value big{font-size:36px}.value small{font-size:.58em;font-weight:500;letter-spacing:0;margin-left:4px;color:#afbed2}
+.square{display:grid;place-items:center;border-radius:9px;width:32px;height:32px;flex:none;color:var(--color);background:color-mix(in srgb,var(--color) 13%,transparent)}
+.square .i{width:18px;height:18px}.topcard{padding:18px 21px}
+.chart{width:100%;position:relative;min-width:0;margin-top:10px;height:clamp(115px,16vh,220px)}
+.chart canvas{display:block;width:100%;height:100%}
+.chart .tip{pointer-events:none;position:absolute;z-index:3;top:0;padding:5px 8px;background:#263241;color:white;font-size:11px;border-radius:6px;box-shadow:0 3px 8px #0005;white-space:nowrap}
+.metrics{display:grid;gap:var(--gap);grid-template-columns:repeat(4,minmax(0,1fr))}
+.mini{padding:15px 16px 0;text-align:left;display:block;position:relative}
+.mini .value{font-size:25px;margin:10px 0 3px}.mini .chart{height:45px;margin:7px -16px 0;width:calc(100% + 32px)}
+.arrow{color:#77869b}.arrow .i{width:15px}
+.gauge{position:relative;margin:8px auto 5px;width:clamp(140px,20vh,192px);max-width:100%}
+.gauge svg{width:100%;display:block}.gauge .reading{position:absolute;top:27%;left:0;right:0;text-align:center}
+.reading strong{font-size:32px;letter-spacing:-1px;font-weight:620}.reading small{display:block;font-size:11px;margin-top:-3px}
+.health{display:flex;flex-direction:column;text-align:center;background:linear-gradient(145deg,#18272c 0%,var(--card) 65%);justify-content:space-between}
+.health p{line-height:1.4}.health h2{font-size:17px;letter-spacing:-.35px;margin:0 0 4px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--sub);font-weight:500;font-size:11.5px;padding:10px 8px}
+td{padding:9px 8px;border-top:1px solid var(--edge);white-space:nowrap}
+td,th{text-align:right}td:first-child,th:first-child{padding-left:0;text-align:left}td:last-child,th:last-child{padding-right:1px}
+td .flex{max-width:22vw}.compact td .flex{max-width:15vw}
+.app{font-size:11px;font-weight:650;display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:color-mix(in srgb,var(--a) 13%,transparent);color:var(--a);flex:none}
+.temps{display:grid;gap:16px;margin:18px 0 5px}.thermo{font-size:12.5px}
+.track{height:5px;background:#2a3342;margin-top:8px;border-radius:5px;overflow:hidden}.track i{display:block;height:100%;border-radius:5px;background:var(--color)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:var(--gap)}
+.detail .chart{height:clamp(190px,28vh,420px)}.details{display:grid;grid-template-columns:repeat(auto-fit,minmax(94px,1fr));gap:15px}
+.fact{padding:12px 0;font-size:17px}.fact small{display:block;margin-bottom:4px}
+input{padding:9px 13px;width:min(300px,32vw);background:#10151d}tr.sel{background:#1e3a36!important}
+tbody tr[data-id]{cursor:pointer}.danger{color:#ff989e;background:#482930;border-color:#652e3e}
+pre{white-space:pre-wrap;word-break:break-word;font:12px/1.85 ui-monospace,monospace;color:#c2cee0}
+.log{padding:12px 0;border-bottom:1px solid var(--edge);font-size:13px}
+#loading{margin:25vh auto;color:var(--sub);text-align:center}
+.empty{padding:24px 0;text-align:center;color:var(--sub)}
+#notice{position:fixed;bottom:16px;right:20px;padding:10px 16px;background:#3c3026;color:#ffc57c;border-radius:10px;z-index:3}
+[hidden]{display:none!important}
+@media(max-width:1070px){aside{width:175px;padding-inline:10px}.logo{font-size:17px}.card{padding:15px}.mini{padding:13px 13px 0}:root{--gap:12px}.mini .value{font-size:21px}.small,small{font-size:11px}.wrap{padding:19px 16px}.grid{grid-template-columns:minmax(0,1.85fr) minmax(225px,1fr)}}
+@media(max-width:900px){aside{width:67px}.nav span,.eyebrow,.logo>span:last-child,.version{display:none}.nav,.logo{justify-content:center}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.actions{gap:6px}.grid{grid-template-columns:minmax(0,1.6fr) minmax(200px,1fr)}.compact td .flex{max-width:110px}}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.wrap{padding:14px 10px}h1{font-size:21px}header .tag{display:none}header .segment button{padding-inline:6px}.metrics{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}.gauge{width:130px}.compact td .flex{max-width:105px}.compact td:nth-child(2),.compact th:nth-child(2){display:none}.wide{overflow:auto}.actions{flex-wrap:wrap}.nav{height:38px}}
+@media(min-width:901px) and (max-height:860px){
+.wrap{padding-block:18px}header{margin-bottom:15px}
+.compact td{padding-block:6px}.compact th{padding-block:7px}
+.topcard .chart{height:clamp(94px,14.5vh,128px)}
+.gauge{width:clamp(130px,18vh,165px)}
+.mini .chart{height:39px}
+}
+@media(min-width:901px) and (max-height:770px){
+:root{--gap:12px}.wrap{padding-block:13px}.compact tr:nth-child(n+5){display:none}
+.topcard .chart{height:98px}.card:not(.mini){padding:14px 17px}.mini{padding-top:11px}
+}
+</style></head><body>
+<aside><div class="logo"><span class="mark"></span><span>Pulse Guard</span></div><div id="nav"></div><div id="bottom"></div></aside>
+<main><div class="wrap"><header class="spread"><h1>Overview</h1><div class="actions"><span id="live" class="tag"></span><div id="ranges" class="segment"></div><button class="btn icon" id="pause"></button></div></header>
+<div id="page" class="stack"><div id="loading">Reading system metrics…</div></div></div></main>
+<div id="notice" hidden></div>
+<script>
+'use strict'
+const $=s=>document.querySelector(s),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const paths={
+logo:'M1 12h5l3-8 5 16 3-8h6',
+overview:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+performance:'M3 19V5M3 19h18M6 14l5-6 4 4 6-8',
+processes:'M8 5h13M8 12h13M8 19h13M3 5h.7M3 12h.7M3 19h.7',
+hardware:'M5 3h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M8 21h8M12 17v4',
+guard:'M12 2 3.5 5v6c0 5 4 9 8.5 11 4.5-2 8.5-6 8.5-11V5zM8.5 11.5l2.4 2.5 4.8-5',
+settings:'M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+updates:'M3 11a9 9 0 0 1 16-5l2 3M21 3v6h-6M21 13a9 9 0 0 1-16 5l-2-3M3 21v-6h6',
+relief:'M5 12a7 7 0 0 1 14 0v6H5zM12 2v3M2 6l2 2M22 6l-2 2M2 21h20M9 13h6M12 10v6',
+cpu:'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3',
+ram:'M2 6h20v11H2zM5 10v3m4-3v3m5-3v3m5-3v3M6 17v2m6-2v2m6-2v2',
+gpu:'M2 5h20v13H2zM5 11.5a3 3 0 1 0 6 0 3 3 0 1 0-6 0M15 10h4m-4 3h4M6 18v2h8v-2',
+disk:'M3 13h18v7H3zM3 13l3-9h12l3 9M6 16.5h.2m3 0h.2',
+net:'M2 9a16 16 0 0 1 20 0M5 13a11 11 0 0 1 14 0M9 17a5 5 0 0 1 6 0M12 20h.1',
+temp:'M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0M12 9v9M18 6h2m-2 4h1',
+pause:'M8 5v14M16 5v14',play:'M6 4l13 8-13 8z',right:'M9 5l7 7-7 7',arrow:'M6 18 18 6M7 6h11v11',clock:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 7v6l3 2',down:'M12 4v15m-6-6 6 6 6-6'}
+function icon(id){return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[id]+'"/></svg>'}
+$('.mark').innerHTML=icon('logo')
+const titles=['CPU','Memory','GPU','Storage','Network'],icons=['cpu','ram','gpu','disk','net'],colors=['#50dfbd','#b69aff','#ffa56d','#65bcff','#ee8ec3'],idx=[0,1,4,2,3]
+const names={overview:'Overview',performance:'Performance',processes:'Processes',hardware:'Hardware',guard:'Guard',relief:'Memory relief',settings:'Settings',updates:'Updates'}
+let data,latest,series=/*history*/[],probes=[],view='overview',metric=0,period=60,paused=false,frozen=[],sort=4,reverse=false,query='',selected='',seq=0,last=0,charts=[],pos=0
+const native=location.protocol!=='http:'
+function command(s){if(native)document.title='pg/'+(++seq)+'/'+s}
+const size=v=>{if(v==null)return '—';let i=0;while(v>=1024&&i<4){v/=1024;i++}return v.toFixed(i?1:0)+' '+['B','KiB','MiB','GiB','TiB'][i]}
+const rate=v=>v==null?'—':size(v)+'/s',pct=v=>v==null?'—':v.toFixed(1)+'%',temp=v=>v==null?'—':Math.round(v)+' °C'
+const format=(v,i)=>i<3?pct(v):rate(v)
+function value(s){const m=/^([0-9.]+)(.*)$/.exec(s);return m?m[1]+'<small>'+m[2].trim()+'</small>':esc(s)}
+const square=i=>'<span class="square" style="--color:'+colors[i]+'">'+icon(icons[i])+'</span>'
+const nav=k=>'<button class="nav" data-go="'+k+'" title="'+names[k]+'">'+icon(k)+'<span>'+names[k]+'</span>'+(k==='updates'&&data.update?'<i class="dot" style="color:var(--mint)"></i>':'')+'</button>'
+function menu(){
+ $('#nav').innerHTML='<div class="eyebrow">Monitor</div>'+(native?['overview','performance','processes','hardware','guard']:['overview','performance']).map(nav).join('')+(native?'<hr><div class="eyebrow">Tools</div>'+nav('relief'):'')
+ $('#bottom').innerHTML=(native?nav('updates')+nav('settings'):'')+'<hr><div class="version">'+({linux:'Linux',windows:'Windows',macos:'macOS'}[data.platform]||'Preview')+'<span>v'+esc(data.version)+'</span></div>'
+}
+function go(k){
+ if(['updates','settings','classic'].includes(k)||(k==='relief'&&data.x11)){command(k);return}
+ view=k;selected='';query='';reverse=false;sort=4;pos=0
+ $('main').scrollTop=0;render(true)
+}
+function controls(){
+ $('h1').textContent=names[view]
+ document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.go===view))
+ $('#live').innerHTML='<i class="dot"></i>'+(paused?'Paused':'Live')
+ $('#live').style.color=paused?'#fcb570':'var(--mint)'
+ $('#pause').innerHTML=icon(paused?'play':'pause');$('#pause').title=paused?'Resume live readings':'Pause display only'
+ $('#ranges').hidden=!['overview','performance'].includes(view)
+ $('#ranges').innerHTML=[30,60,300].map(n=>'<button class="'+(period===n?'active':'')+'" data-range="'+n+'">'+({30:'30s',60:'1m',300:'5m'}[n])+'</button>').join('')
+}
+function chart(i,mini=false,second=false){
+ const id=charts.push({i,mini,second})-1
+ return '<div class="chart"><canvas id="c'+id+'" aria-label="'+titles[i]+' over time"></canvas><div class="tip" hidden></div></div>'
+}
+function draw(){
+ const hist=paused?frozen:series
+ if(!hist.length)return
+ const end=hist[hist.length-1].t,rows=hist.filter(p=>p.t>=end-period*1000)
+ const span=Math.max(5000,end-rows[0].t)
+ charts.forEach(({i,mini,second},id)=>{
+ const canvas=$('#c'+id);if(!canvas)return
+ const w=canvas.clientWidth,h=canvas.clientHeight,d=window.devicePixelRatio||1
+ if(!w||!h)return
+ canvas.width=w*d;canvas.height=h*d
+ const c=canvas.getContext('2d');c.scale(d,d)
+ const vals=rows.map(row=>second?row.aux[i]:row.v[i])
+ const label=v=>second?(i<=2?size(v):rate(v)):format(v,i)
+ let max=Math.max(1,...vals.filter(v=>v!=null))*1.18
+ if(!second&&i<3)max=mini?Math.min(100,Math.max(12,max)):Math.min(100,Math.max(25,Math.ceil(max/25)*25))
+ const color=colors[i],l=mini?0:1,r=mini?w:w-(i>2||second?70:41),b=mini?h:h-23,top=mini?1:7
+ const x=j=>r-(end-rows[j].t)/span*(r-l),y=v=>b-(b-top)*v/max
+ if(!mini){
+ c.font='10.5px system-ui';c.fillStyle='#8d9db3';c.textAlign='right';c.textBaseline='middle'
+ for(let j=0;j<=4;j++){
+ const a=top+(b-top)*j/4,v=max*(4-j)/4
+ c.strokeStyle='#2b3542';c.setLineDash([3,4]);c.beginPath();c.moveTo(l,a);c.lineTo(r,a);c.stroke()
+ if(j%2===0)c.fillText(!second&&i<3?Math.round(v)+'%':label(v),w,a)
+ }
+ c.setLineDash([])
+ for(let j=0;j<=4;j++){
+ c.textAlign=j===0?'left':j===4?'right':'center'
+ c.fillText(j===4?'Now':Math.round(span/1000*(4-j)/4)+'s ago',l+(r-l)*j/4,h-6)
+ }
+ }
+ const gradient=c.createLinearGradient(0,top,0,b+5);gradient.addColorStop(0,color+'50');gradient.addColorStop(1,color+'04')
+ c.lineJoin='round';c.lineCap='round'
+ let start=0
+ while(start<vals.length){
+ if(vals[start]==null){start++;continue}
+ let stop=start
+ while(stop+1<vals.length&&vals[stop+1]!=null&&!rows[stop+1].gap)stop++
+ c.beginPath();c.moveTo(x(start),y(vals[start]))
+ for(let j=start+1;j<=stop;j++)c.lineTo(x(j),y(vals[j]))
+ c.lineWidth=mini?1.7:2;c.strokeStyle=color;c.stroke()
+ c.lineTo(x(stop),b);c.lineTo(x(start),b);c.closePath();c.fillStyle=gradient;c.fill()
+ if(!mini||stop===start){c.beginPath();c.arc(x(stop),y(vals[stop]),3,0,Math.PI*2);c.fillStyle=color;c.fill()}
+ start=stop+1
+ }
+ if(!vals.some(v=>v!=null)&&!mini){c.textAlign='center';c.fillStyle='#95a5ba';c.fillText('Waiting for readings',w/2,h/2)}
+ if(!mini){
+ const tip=canvas.nextElementSibling
+ canvas.onmousemove=e=>{
+ let j=0;for(let k=1;k<rows.length;k++)if(Math.abs(e.offsetX-x(k))<Math.abs(e.offsetX-x(j)))j=k
+ tip.textContent=new Date(rows[j].t).toLocaleTimeString()+'  ·  '+label(vals[j])
+ tip.hidden=false;tip.style.left=Math.min(w-tip.offsetWidth,Math.max(0,x(j)-tip.offsetWidth/2))+'px'
+ }
+ canvas.onmouseleave=()=>tip.hidden=true
+ }
+ })
+}
+function detail(i){
+ const mem=data.charts[1][0],s=data.charts[idx[i]]
+ return [data.titles[0]||'Processor utilization',size(mem)+' of '+size(data.limits[0]),data.titles[4]||'Graphics',rate(s[0])+' read',rate(s[0])+' down'][i]
+}
+function tile(i){
+ const hint=i===2&&data.temps[1]!=null?temp(data.temps[1])+'  ·  '+size(data.charts[4][1])+' VRAM':detail(i)
+ return '<button data-metric="'+i+'" class="card mini hover"><div class="spread"><div class="flex">'+square(i)+'<h3>'+titles[i]+'</h3></div><span class="arrow">'+icon('arrow')+'</span></div><div class="value">'+value(format(data.values[i],i))+'</div><div class="small ell">'+esc(hint)+'</div>'+chart(i,true)+'</button>'
+}
+function hero(i){
+ return '<section class="card topcard"><div class="spread"><div class="flex">'+square(i)+'<h2>'+titles[i]+(i<3?' usage':' activity')+'</h2></div><button class="link" data-metric="'+i+'">Details '+icon('right')+'</button></div><div class="flex"><div class="value"><big>'+value(format(data.values[i],i))+'</big></div><span class="small ell">'+esc(detail(i))+'</span></div>'+chart(i)+'</section>'
+}
+function health(){
+ const g=data.guard,n=g.score,color=n>=70?'#ff848c':n>=30?'#ffbc73':colors[0],title=g.hot?'High temperature':n>=90?'Critical pressure':n>=70?'High slowdown risk':n>=50?'Watch usage':n>=30?'Elevated demand':'System healthy'
+ return '<button class="card health hover" '+(view==='guard'?'data-native="guard"':'data-go="guard"')+'><div class="spread"><div class="flex"><span style="color:'+color+'">'+icon('guard')+'</span><h2>System health</h2></div><span class="arrow">'+icon('arrow')+'</span></div><div class="gauge"><svg viewBox="0 0 180 128"><path d="M23 116 A72 72 0 1 1 157 116" fill="none" stroke="#303c47" stroke-linecap="round" stroke-width="11"/><path d="M23 116 A72 72 0 1 1 157 116" pathLength="100" stroke="'+color+'" fill="none" stroke-width="11" stroke-linecap="round" stroke-dasharray="'+n+' 100"/></svg><div class="reading"><strong>'+n+'</strong><small>Risk / 100</small></div></div><div><h2 style="color:'+color+'">'+title+'</h2><p class="small">'+esc(g.advice)+'</p></div></button>'
+}
+function thermals(full=false){
+ const groups=['CPU','GPU'].map((k,i)=>[k,data.temps[i],probes.find(p=>p[0].startsWith(k)&&p[1]===data.temps[i])?.[2]??(i?80:85)])
+ const disk=probes.find(p=>/nvme composite|drivetemp/i.test(p[0]))
+ if(disk)groups.push(['Storage',disk[1],disk[2]])
+ const items=full?probes:groups.filter(p=>p[1]!=null)
+ return '<section class="card"><div class="spread"><h2>Temperatures</h2>'+(full?icon('temp'):'<button class="link" data-go="hardware">View all '+icon('right')+'</button>')+'</div><div class="'+(full?'cols':'')+' temps">'+(items.map(([name,v,limit])=>'<div class="thermo"><div class="spread"><span class="ell" title="'+esc(name)+'">'+esc(name)+'</span><b>'+temp(v)+'</b></div><div class="track"><i style="width:'+Math.max(0,Math.min(100,v))+'%;--color:'+(v>=limit?'#ff848c':v>=limit*.8?'#ffb36b':'#51d7b7')+'"></i></div>'+(full?'<small>Warning at '+limit.toFixed(1)+' °C</small>':'')+'</div>').join('')||'<div class="empty">No readable sensors</div>')+'</div></section>'
+}
+function tasks(compact=false){
+ const term=query.toLowerCase(),key=compact?4:sort
+ const rows=data.tasks.filter(p=>compact||p[2].toLowerCase().includes(term)||String(p[0]).includes(term))
+ rows.sort((a,b)=>{if(a[key]==null||b[key]==null)return (a[key]==null)-(b[key]==null);const cmp=key===2?a[2].localeCompare(b[2]):b[key]-a[key];return (compact||!reverse?cmp:-cmp)||a[0]-b[0]})
+ const cols=compact?[2,0,3,4]:[2,0,3,4,5]
+ const limit=compact?5:20
+ if(pos>=rows.length)pos=0
+ const body=rows.slice(compact?0:pos,compact?limit:pos+limit).map(p=>{
+ const id=p[0]+'/'+p[1],name=p[2],color=colors[(name.charCodeAt(0)||0)%5]
+ const cells=['<span class="muted">'+p[0]+'</span>','','<div class="flex"><span class="app" style="--a:'+color+'">'+esc(name.slice(0,1).toUpperCase())+'</span><span class="ell">'+esc(name)+'</span></div>',pct(p[3]),size(p[4]),rate(p[5])]
+ return '<tr data-id="'+id+'" class="'+(id===selected?'sel':'')+'">'+cols.map(c=>'<td>'+cells[c]+'</td>').join('')+'</tr>'
+ }).join('')
+ const table='<table><thead><tr>'+cols.map(k=>'<th>'+(compact?'':'<button data-sort="'+k+'">')+['PID','','Process','CPU','Memory','Disk I/O'][k]+(k===key?(!compact&&reverse?' ↑':' ↓'):'')+(compact?'':'</button>')+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>'
+ if(compact)return '<section class="card compact"><div class="spread"><h2>Top processes</h2><button class="link" data-go="processes">View all '+icon('right')+'</button></div>'+table+'</section>'
+ const picked=rows.find(p=>p[0]+'/'+p[1]===selected)
+ if(!picked)selected=''
+ return '<div class="spread" style="margin-bottom:12px"><span class="small">'+(picked?esc(picked[2])+' · PID '+picked[0]:rows.length+' processes')+'</span><button class="btn danger" data-native="end/'+selected+'" '+(!picked||paused?'disabled':'')+'>End task…</button></div>'+table+(!rows.length?'<p class="empty">No matching processes</p>':'')+'<div class="spread"><button class="btn" data-page="-20" '+(!pos?'disabled':'')+'>Previous</button><small>'+Math.min(rows.length,pos+1)+'–'+Math.min(rows.length,pos+20)+' of '+rows.length+'</small><button class="btn" data-page="20" '+(pos+20>=rows.length?'disabled':'')+'>Next</button></div>'
+}
+function performancePage(){
+ const i=metric,j=idx[i],secondary=['','Swap used','VRAM used','Write','Upload'][i]
+ const labels=[['Clock speed','Logical CPUs','Processes','Temperature'],['Total RAM','Available','Cached','Swap capacity'],['Temperature','Power draw','VRAM total','VRAM free'],['Root volume','Available','Temperature','Drives'],['Received','Sent','Interfaces','Virtual']][i]
+ const fact=(k,v)=>'<div class="fact"><small>'+esc(k)+'</small>'+esc(v||'—')+'</div>'
+ const facts=native?labels.map((k,l)=>fact(k,data.stats[j][l])).join(''):i===1?fact('Physical memory',size(data.limits[0]))+fact('In use',size(data.charts[1][0])):''
+ const plot=(name,v,second=false)=>'<div class="card detail"><div class="spread"><div class="flex">'+square(i)+'<h2>'+name+'</h2></div><div class="value">'+value(v)+'</div></div>'+chart(i,false,second)+'</div>'
+ return '<div class="actions"><div class="segment">'+titles.slice(0,native?5:2).map((t,k)=>'<button class="'+(i===k?'active':'')+'" data-metric="'+k+'">'+t+'</button>').join('')+'</div></div><div class="small">'+esc(data.titles[j]||detail(i))+'</div>'+plot(i===3?'Read':i===4?'Download':titles[i]+' usage',i>=3?rate(data.charts[j][0]):pct(data.values[i]))+(facts?'<div class="card details">'+facts+'</div>':'')+(i&&native?plot(secondary,i<3?size(data.charts[j][1]):rate(data.charts[j][1]),true):'')+(!i&&data.cores.length?'<div class="card"><h2>Logical CPUs</h2><div class="cols temps">'+data.cores.map((v,k)=>'<div>CPU '+k+' · '+pct(v)+'<div class="track"><i style="width:'+(v||0)+'%;--color:var(--mint)"></i></div></div>').join('')+'</div></div>':'')+(native?'<button class="btn" data-native="classic/'+j+'">Inspect process history</button>':'')
+}
+function render(reset=false){
+ if(!data)return
+ charts=[];controls()
+ const page=$('#page')
+ if(view==='overview'){
+ page.innerHTML=native?'<div class="grid">'+hero(0)+health()+'</div><div class="metrics">'+[1,2,3,4].map(tile).join('')+'</div><div class="grid">'+tasks(true)+thermals()+'</div>':'<div class="card"><h2>'+esc(data.devices)+'</h2><div class="small">Read-only preview · processor and memory monitoring</div></div><div class="detail">'+hero(0)+'</div><div class="detail">'+hero(1)+'</div>'
+ }else if(view==='performance')page.innerHTML=performancePage()
+ else if(view==='processes'||view==='relief'){
+ if(reset||!$('#rows')){
+ page.innerHTML='<div class="spread"><input id="search" placeholder="Search by name or PID" aria-label="Search processes"><span class="small">'+(view==='relief'?'Largest processes first · memory may be shared':'Select a row to review a task')+'</span></div><section class="card wide" id="rows"></section>'
+ $('#search').value=query;$('#search').oninput=e=>{query=e.target.value;pos=0;selected='';render()}
+ }
+ $('#rows').innerHTML=tasks()
+ }else if(view==='guard'){
+ const g=data.guard
+ page.innerHTML='<div class="grid"><div class="card"><h2>Guard assessment</h2><div class="value">'+esc(g.reason)+'</div><p>'+esc(g.trend)+'</p><br><p class="small">'+esc(g.advice)+'</p><br><button class="btn" data-native="guard">'+(g.muted?'Alerts off':g.quiet?'Critical only':'Alerts on')+' · Manage alerts</button></div>'+health()+'</div><div class="card"><h2>Recent activity</h2>'+g.events.map(e=>'<div class="log">'+esc(e)+'</div>').join('')+'</div>'
+ }else if(view==='hardware')page.innerHTML=thermals(true)+'<div class="card"><h2>Device readings</h2><pre>'+esc(data.devices)+'</pre></div>'
+ draw()
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button,tr[data-id]');if(!b||b.disabled)return
+ const d=b.dataset
+ if(d.go)go(d.go)
+ else if(d.native)command(d.native)
+ else if(d.metric!==undefined){metric=Number(d.metric);go('performance')}
+ else if(d.range){period=Number(d.range);render()}
+ else if(d.page){pos+=Number(d.page);render()}
+ else if(d.sort!==undefined){reverse=sort===Number(d.sort)?!reverse:false;sort=Number(d.sort);pos=0;render()}
+ else if(d.id){if(view==='overview'){go('processes');query=d.id.split('/')[0];$('#search').value=query}selected=selected===d.id?'':d.id;render()}
+ else if(b.id==='pause'){paused=!paused;if(paused){frozen=series.slice()}else{data=latest;probes=latest.probes}render()}
+})
+window.addEventListener('resize',draw)
+window.receive=f=>{
+ if(latest&&f.time===latest.time)return
+ last=Date.now();$('#notice').hidden=true
+ if(!f.fresh&&latest)f.probes=latest.probes
+ series.push({t:f.time,v:f.values,aux:idx.map(i=>f.charts[i][1]),gap:f.gap})
+ while(series.length>301||series[0].t<f.time-300000)series.shift()
+ latest=f
+ if(paused)return
+ let refresh=!data||data.update!==f.update
+ data=f;probes=f.probes
+ if(refresh)menu()
+ render()
+}
+setInterval(()=>{if(Date.now()-last>6000&&last){$('#notice').textContent='Waiting for live data';$('#notice').hidden=false}},2000)
+command("ready")
+if(!native){
+ async function poll(){try{const res=await fetch('sample',{cache:'no-store'});if(res.ok)window.receive(await res.json())}catch{if(!last)$('#loading').textContent='Could not connect to Pulse Guard.'}finally{setTimeout(poll,1000)}}
+ poll()
+}
+</script></body></html>

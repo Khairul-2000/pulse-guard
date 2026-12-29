@@ -1,4 +1,4 @@
-use crate::thermal::Probe;
+use pulse_guard_core::thermal::Probe;
 #[derive(Default, Clone)]
 pub struct Sensors {
     pub gpu: String,
@@ -21,7 +21,7 @@ fn number(s: &str) -> Option<f64> {
         .ok()
         .filter(|n| n.is_finite() && *n >= 0.)
 }
-use crate::engine::{names, read};
+use super::collector::{names, read};
 use std::{fs, process::Command};
 fn query(cmd: &str, args: &[&str]) -> Result<String, String> {
     let out = Command::new("/usr/bin/timeout")
