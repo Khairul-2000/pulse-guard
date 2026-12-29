@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1 · Lower background memory on Ubuntu
+
+- Load WebKitGTK only when the embedded dashboard opens. Tray startup and classic GTK sessions skip it.
+- Release the hidden window’s drawing buffers and return unused heap memory on both interfaces.
+- Keep five minutes of history, alert rules and process leaders while dropping redundant sensor details from older samples.
+
 ## 0.8.0 · Live dashboard and lighter tray monitoring
 
 - Release the web renderer on close and rebuild charts from the monitoring history on reopen.

@@ -61,6 +61,10 @@ impl Frame {
         }
         self.tasks.retain(|t| keep.contains(&(t.pid, t.start)));
         self.tasks.shrink_to_fit();
+        // Only live alert evaluation and the current dashboard read raw
+        // probes. Historical temperatures and device reports stay intact.
+        self.probes = Vec::new();
+        self.devices.shrink_to_fit();
     }
 }
 #[derive(Default)]
@@ -126,6 +130,28 @@ mod tests {
         assert_eq!(f.values[1], Some(75.));
         assert_eq!(f.charts[1][0], Some(750.));
         assert_eq!(f.psi, [None; 3]);
+    }
+    #[test]
+    fn compact_preserves_historical_readings() {
+        let mut history = History::default();
+        let mut frame = Frame::empty();
+        frame.temperatures[0] = Some(62.);
+        frame.devices = "CPU 62°C".into();
+        frame.probes.push(crate::thermal::Probe::new(
+            "cpu".into(),
+            "CPU".into(),
+            62.,
+            90.,
+            None,
+            None,
+        ));
+        history.push(frame.clone());
+        history.push(frame);
+        let past = &history.0[0];
+        assert_eq!(past.temperatures[0], Some(62.));
+        assert_eq!(past.devices, "CPU 62°C");
+        assert_eq!(past.probes.capacity(), 0);
+        assert_eq!(history.0[1].probes.len(), 1);
     }
     #[test]
     fn rolling_history() {

@@ -35,6 +35,7 @@ extern "C" {
     fn gtk_window_set_default_size(w: P, x: i32, y: i32);
     fn gtk_window_set_child(w: P, c: P);
     fn gtk_window_present(w: P);
+    fn gtk_widget_unrealize(w: P);
     fn gtk_window_set_focus(w: P, focus: P);
     fn gtk_box_new(vertical: i32, spacing: i32) -> P;
     fn gtk_box_append(w: P, c: P);
@@ -790,7 +791,22 @@ unsafe extern "C" fn close(win: P, data: P) -> i32 {
         gtk_window_set_focus(win, nil());
         web::release(u.shell, old);
     }
+    // Keep controls and unsaved edits, but discard the native surface and
+    // its backing buffers. Presenting the window realizes it again.
+    gtk_widget_unrealize(win);
+    #[cfg(target_env = "gnu")]
+    g_timeout_add(750, trim_hidden, nil());
     1
+}
+#[cfg(target_env = "gnu")]
+unsafe extern "C" fn trim_hidden(_: P) -> i32 {
+    extern "C" {
+        fn malloc_trim(pad: usize) -> i32;
+    }
+    if HIDDEN.load(Ordering::Relaxed) {
+        malloc_trim(0);
+    }
+    0
 }
 unsafe extern "C" fn brand(_: P, cr: P, _: i32, h: i32, _: P) {
     let y = h as f64 / 2.;
@@ -879,7 +895,7 @@ unsafe fn build(session: &mut Session) -> P {
     gtk_window_set_title(
         win,
         c(if preview {
-            "Pulse Guard · 0.8.0 Preview"
+            concat!("Pulse Guard · ", env!("CARGO_PKG_VERSION"), " Preview")
         } else {
             "Pulse Guard"
         })

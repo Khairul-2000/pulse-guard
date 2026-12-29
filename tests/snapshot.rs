@@ -46,3 +46,17 @@ fn snapshot_has_valid_percentages() {
 fn preview_rejects_background_mode() {
     assert!(!cli("--background").status.success());
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn monitor_startup_does_not_link_webkit() {
+    // Inspect the actual app, not the test harness. No display or bus needed.
+    let out = Command::new("ldd")
+        .arg(env!("CARGO_BIN_EXE_pulse-guard"))
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let libs = String::from_utf8_lossy(&out.stdout);
+    assert!(!libs.contains("libwebkitgtk"));
+    assert!(!libs.contains("libjavascriptcoregtk"));
+}

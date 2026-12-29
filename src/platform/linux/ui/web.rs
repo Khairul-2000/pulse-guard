@@ -3,53 +3,77 @@
 //! termination, change settings or invoke an installation.
 use super::*;
 extern "C" {
-    fn webkit_web_view_get_type() -> usize;
-    fn webkit_network_session_new_ephemeral() -> P;
-    fn webkit_web_context_new() -> P;
     fn g_object_new(kind: usize, property: Str, ...) -> P;
     fn g_object_unref(object: P);
-    fn webkit_web_view_terminate_web_process(view: P);
-    #[cfg(target_env = "gnu")]
-    fn malloc_trim(pad: usize) -> i32;
-    fn webkit_web_view_load_html(view: P, html: Str, base: Str);
-    fn webkit_web_view_get_title(view: P) -> Str;
-    fn webkit_web_view_evaluate_javascript(
-        view: P,
-        script: Str,
-        len: isize,
-        world: Str,
-        source: Str,
-        cancel: P,
-        callback: P,
-        data: P,
-    );
-    fn webkit_web_view_get_settings(view: P) -> P;
-    fn webkit_settings_set_enable_html5_local_storage(settings: P, enabled: i32);
-    fn webkit_settings_set_hardware_acceleration_policy(settings: P, policy: i32);
+    fn dlopen(file: Str, flags: i32) -> P;
+    fn dlsym(handle: P, name: Str) -> P;
+}
+
+// Resolve the WebKitGTK 6 ABI only when a dashboard is needed. The
+// process owns the handle for its lifetime: GObject types registered by
+// WebKit may still reference its code after the last view is released.
+macro_rules! webkit_api {
+    ($($name:ident : ($($arg:ty),*) -> $ret:ty;)+) => {
+        struct WebKit {
+            $($name: unsafe extern "C" fn($($arg),*) -> $ret,)+
+        }
+        impl WebKit {
+            unsafe fn load() -> Option<Self> {
+                let handle = dlopen(c("libwebkitgtk-6.0.so.4").as_ptr(), 2); // RTLD_NOW
+                if handle.is_null() { return None; }
+                Some(Self {
+                    $($name: {
+                        let ptr = dlsym(handle, c(stringify!($name)).as_ptr());
+                        if ptr.is_null() { return None; }
+                        std::mem::transmute::<P, unsafe extern "C" fn($($arg),*) -> $ret>(ptr)
+                    },)+
+                })
+            }
+        }
+    };
+}
+webkit_api! {
+    webkit_web_view_get_type: () -> usize;
+    webkit_network_session_new_ephemeral: () -> P;
+    webkit_web_context_new: () -> P;
+    webkit_web_view_terminate_web_process: (P) -> ();
+    webkit_web_view_load_html: (P, Str, Str) -> ();
+    webkit_web_view_get_title: (P) -> Str;
+    webkit_web_view_evaluate_javascript: (P, Str, isize, Str, Str, P, P, P) -> ();
+    webkit_web_view_get_settings: (P) -> P;
+    webkit_settings_set_enable_html5_local_storage: (P, i32) -> ();
+    webkit_settings_set_hardware_acceleration_policy: (P, i32) -> ();
+}
+static API: std::sync::OnceLock<Option<WebKit>> = std::sync::OnceLock::new();
+fn api() -> &'static WebKit {
+    API.get()
+        .and_then(Option::as_ref)
+        .expect("live view requires WebKit")
 }
 pub const HOME: usize = 7;
 // Ubuntu can block the user namespace mapping WebKit needs. Probe it
 // before creating a web view, since a failure inside WebKit aborts GTK.
 pub fn available() -> bool {
-    static AVAILABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *AVAILABLE.get_or_init(|| {
+    API.get_or_init(|| {
         let ok = std::process::Command::new("/usr/bin/unshare")
             .args(["--user", "--map-root-user", "/usr/bin/true"])
             .output()
             .is_ok_and(|o| o.status.success());
-        if !ok {
-            eprintln!("WebKit isolation unavailable. Using the GTK dashboard.");
+        let loaded = if ok { unsafe { WebKit::load() } } else { None };
+        if loaded.is_none() {
+            eprintln!("WebKit or its isolation unavailable. Using the GTK dashboard.");
         }
-        ok
+        loaded
     })
+    .is_some()
 }
 pub unsafe fn build(parent: P, history: &History) -> P {
     // Default WebKit sessions outlive their widgets and cache idle helpers.
     // Give each dashboard its own context and in-memory network session.
-    let context = webkit_web_context_new();
-    let session = webkit_network_session_new_ephemeral();
+    let context = (api().webkit_web_context_new)();
+    let session = (api().webkit_network_session_new_ephemeral)();
     let view = g_object_new(
-        webkit_web_view_get_type(),
+        (api().webkit_web_view_get_type)(),
         c("web-context").as_ptr(),
         context,
         c("network-session").as_ptr(),
@@ -58,14 +82,14 @@ pub unsafe fn build(parent: P, history: &History) -> P {
     );
     g_object_unref(session);
     g_object_unref(context);
-    let cfg = webkit_web_view_get_settings(view);
-    webkit_settings_set_enable_html5_local_storage(cfg, 0);
+    let cfg = (api().webkit_web_view_get_settings)(view);
+    (api().webkit_settings_set_enable_html5_local_storage)(cfg, 0);
     // Software rendering avoids reserving the dedicated graphics device.
-    webkit_settings_set_hardware_acceleration_policy(cfg, 2);
+    (api().webkit_settings_set_hardware_acceleration_policy)(cfg, 2);
     gtk_widget_set_vexpand(view, 1);
     gtk_widget_set_hexpand(view, 1);
     gtk_box_append(parent, view);
-    webkit_web_view_load_html(
+    (api().webkit_web_view_load_html)(
         view,
         c(&crate::dashboard::restored_page(history)).as_ptr(),
         std::ptr::null(),
@@ -80,7 +104,7 @@ pub unsafe fn push(u: &Ui, frame: &Frame) {
         json.push_str(",\"x11\":true}")
     }
     let js = c(&format!("window.receive && window.receive({json})"));
-    webkit_web_view_evaluate_javascript(
+    (api().webkit_web_view_evaluate_javascript)(
         u.web,
         js.as_ptr(),
         -1,
@@ -92,7 +116,7 @@ pub unsafe fn push(u: &Ui, frame: &Frame) {
     );
 }
 unsafe extern "C" fn request(view: P, _spec: P, data: P) {
-    let ptr = webkit_web_view_get_title(view);
+    let ptr = (api().webkit_web_view_get_title)(view);
     if ptr.is_null() {
         return;
     }
@@ -150,16 +174,17 @@ pub unsafe fn connect_view(view: P, data: P) {
 
 // Called after detaching the view from Ui, so late title callbacks are ignored.
 pub unsafe fn release(parent: P, view: P) {
-    webkit_web_view_terminate_web_process(view);
+    (api().webkit_web_view_terminate_web_process)(view);
     gtk_box_remove(parent, view);
-    // Allow GTK to finish disposing its buffers before returning free pages.
-    #[cfg(target_env = "gnu")]
-    g_timeout_add(750, trim_hidden, nil());
 }
-#[cfg(target_env = "gnu")]
-unsafe extern "C" fn trim_hidden(_: P) -> i32 {
-    if HIDDEN.load(Ordering::Relaxed) {
-        malloc_trim(0);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dashboard_symbols_are_available() {
+        // Exercise all runtime bindings without opening a GUI.
+        assert!(unsafe { WebKit::load() }.is_some());
     }
-    0
 }

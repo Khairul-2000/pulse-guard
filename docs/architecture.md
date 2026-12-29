@@ -17,7 +17,7 @@ The preview binaries support `--snapshot`, `--help` and `--version`. Running wit
 
 `src/dashboard/index.html` contains the shared page, styles and chart renderer. Rust converts readings to JSON in `src/dashboard/mod.rs`. Missing measurements remain null. The page needs no external assets.
 
-On Ubuntu, WebKitGTK displays the embedded page without a server. The Linux bridge sends readings to the page and accepts navigation requests. End task requests include the process ID and start time. GTK presents the confirmation and the Linux action handler rechecks the process. Closing to the tray releases the web view. If the session blocks user namespace mapping, Pulse Guard uses its existing GTK interface to keep WebKit isolation intact.
+On Ubuntu, WebKitGTK displays the embedded page without a server. The Linux bridge sends readings to the page and accepts navigation requests. End task requests include the process ID and start time. GTK presents the confirmation and the Linux action handler rechecks the process. The Linux app resolves its WebKitGTK 6 functions on first use after checking session compatibility. The package still depends on WebKitGTK. Closing to the tray releases the web view and native window surface. GTK recreates the surface on presentation. The library handle stays open because registered GTK types reference its code. If the session blocks user namespace mapping, Pulse Guard uses its existing GTK interface to keep WebKit isolation intact.
 
 Windows and macOS run a read-only loopback server on a temporary port. The default browser opens a random session URL. Only the dashboard and latest sample are served. Keep the URL private. The server stops after two minutes without requests. These previews need native testing before distribution.
 
