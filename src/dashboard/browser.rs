@@ -9,7 +9,6 @@ use pulse_guard_core::{guard::Guard, Collector, Mode};
 use std::{
     io::{self, Read, Write},
     net::TcpListener,
-    process::Command,
     time::{Duration, Instant},
 };
 #[cfg(not(target_os = "linux"))]
@@ -60,30 +59,64 @@ fn route<'a>(
 }
 #[cfg(not(target_os = "linux"))]
 pub fn run(mut sensor: impl Collector) -> io::Result<()> {
+    #[cfg(target_os = "windows")]
+    let Some(tray) =
+        crate::platform::tray::Tray::start(std::env::args_os().any(|s| s == "--background"))?
+    else {
+        return Ok(());
+    };
     let server = TcpListener::bind("127.0.0.1:0")?;
     let host = server.local_addr()?.to_string();
     let path = format!("/{}/", token()?);
     let url = format!("http://{host}{path}");
     server.set_nonblocking(true)?;
     #[cfg(target_os = "macos")]
-    let launch = Command::new("/usr/bin/open").arg(&url).spawn();
-    #[cfg(target_os = "windows")]
-    let launch = Command::new("rundll32.exe")
-        .args(["url.dll,FileProtocolHandler", &url])
-        .spawn();
-    if launch.is_err() {
+    if std::process::Command::new("/usr/bin/open")
+        .arg(&url)
+        .spawn()
+        .is_err()
+    {
         eprintln!("Open {url} on this computer.")
     }
     let mut guard = Guard::default();
     let mut last = Instant::now();
     let mut next = last;
     let mut data = String::new();
-    while last.elapsed() < Duration::from_secs(120) {
+    #[cfg(target_os = "windows")]
+    let mut visible = false;
+    loop {
+        #[cfg(target_os = "macos")]
+        if last.elapsed() >= Duration::from_secs(120) {
+            break;
+        }
+        #[cfg(target_os = "windows")]
+        if !tray.pump(&url) {
+            break;
+        }
         if Instant::now() >= next {
-            let frame = sensor.sample(Mode::Foreground);
-            guard.update(&frame, "");
-            data = sample(&frame, &guard, false);
-            next = Instant::now() + Duration::from_secs(1);
+            #[cfg(target_os = "windows")]
+            let mode = if visible && last.elapsed() < Duration::from_secs(6) {
+                Mode::Foreground
+            } else {
+                Mode::Background
+            };
+            #[cfg(target_os = "macos")]
+            let mode = Mode::Foreground;
+            let frame = sensor.sample(mode);
+            let alerts = guard.update(&frame, "");
+            #[cfg(target_os = "windows")]
+            for alert in alerts {
+                tray.notify(&alert.title, &alert.body)
+            }
+            #[cfg(target_os = "macos")]
+            drop(alerts);
+            if mode == Mode::Foreground {
+                data = sample(&frame, &guard, false);
+            } else {
+                data = String::new();
+            }
+            next =
+                Instant::now() + Duration::from_secs(if mode == Mode::Foreground { 1 } else { 2 });
         }
         let mut stream = match server.accept() {
             Ok((s, _)) => s,
@@ -93,11 +126,13 @@ pub fn run(mut sensor: impl Collector) -> io::Result<()> {
             }
             Err(e) => return Err(e),
         };
+        stream.set_nonblocking(false)?;
         stream.set_read_timeout(Some(Duration::from_secs(1)))?;
         stream.set_write_timeout(Some(Duration::from_secs(1)))?;
         let mut buf = [0; 8192];
         let mut n = 0;
-        while n < buf.len() {
+        let deadline = Instant::now() + Duration::from_secs(1);
+        while n < buf.len() && Instant::now() < deadline {
             match stream.read(&mut buf[n..]) {
                 Ok(0) | Err(_) => break,
                 Ok(v) => n += v,
@@ -106,8 +141,25 @@ pub fn run(mut sensor: impl Collector) -> io::Result<()> {
                 break;
             }
         }
+        if !buf[..n].windows(4).any(|w| w == b"\r\n\r\n") {
+            continue;
+        }
         let req = String::from_utf8_lossy(&buf[..n]);
         if let Some((ty, body)) = route(&req, &host, &path, &data) {
+            #[cfg(target_os = "windows")]
+            if data.is_empty() {
+                if ty == "application/json" {
+                    let _ = stream.write_all(
+                        b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n",
+                    );
+                }
+                visible = true;
+                next = Instant::now();
+                last = Instant::now();
+                if ty == "application/json" {
+                    continue;
+                }
+            }
             last = Instant::now();
             let _=write!(stream,"HTTP/1.1 200 OK\r\nContent-Type: {ty}; charset=utf-8\r\nCache-Control: no-store\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len());
         } else {

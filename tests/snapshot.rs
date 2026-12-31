@@ -35,13 +35,15 @@ fn snapshot_has_valid_percentages() {
         assert!(text.contains("THERMAL LIMITS"));
         assert!(text.lines().last().unwrap().ends_with(" processes"));
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "windows")]
+    assert!(text.contains("logical processors") && text.contains("processes"));
+    #[cfg(target_os = "macos")]
     {
         assert!(text.contains("snapshot preview"));
         assert_eq!((fields[5], fields[7]), ("—", "—"));
     }
 }
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 #[test]
 fn preview_rejects_background_mode() {
     assert!(!cli("--background").status.success());

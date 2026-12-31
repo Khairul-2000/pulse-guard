@@ -1,3 +1,7 @@
+#![cfg_attr(
+    all(target_os = "windows", not(debug_assertions)),
+    windows_subsystem = "windows"
+)]
 mod dashboard;
 use pulse_guard_core::{engine, Collector, Mode};
 use std::{thread, time::Duration};
@@ -5,7 +9,7 @@ use std::{thread, time::Duration};
 #[path = "platform/linux/mod.rs"]
 mod platform;
 #[cfg(target_os = "windows")]
-#[path = "platform/windows.rs"]
+#[path = "platform/windows/mod.rs"]
 mod platform;
 #[cfg(target_os = "macos")]
 #[path = "platform/macos.rs"]
@@ -41,7 +45,7 @@ fn main() {
         println!(
             "Pulse Guard {} ({})",
             env!("CARGO_PKG_VERSION"),
-            if cfg!(target_os = "linux") {
+            if !cfg!(target_os = "macos") {
                 "public beta"
             } else {
                 "desktop preview"
@@ -50,9 +54,9 @@ fn main() {
         return;
     }
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        #[cfg(target_os = "linux")]
+        #[cfg(not(target_os = "macos"))]
         println!("Usage: pulse-guard [--background | --snapshot | --version | --help]\nRun without arguments to open the desktop dashboard.");
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "macos")]
         println!("Usage: pulse-guard [--snapshot | --version | --help]\nRun without arguments for the local CPU and memory dashboard.");
         return;
     }
@@ -64,8 +68,12 @@ fn main() {
         return platform::desktop();
     }
     #[cfg(not(target_os = "linux"))]
-    if args.is_empty() {
+    if args.is_empty()
+        || (cfg!(target_os = "windows") && args.len() == 1 && args[0] == "--background")
+    {
         if let Err(e) = dashboard::browser::run(platform::Sampler::new()) {
+            #[cfg(target_os = "windows")]
+            platform::tray::error(&e.to_string());
             eprintln!("Dashboard failed. {e}");
             std::process::exit(1)
         }

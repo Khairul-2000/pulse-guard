@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 · Windows beta
+
+- Add a per-user x64 installer, Start menu entry, optional startup, tray controls and CPU and memory alerts.
+- Show local Windows readings, including working sets, process I/O and performance counters for storage, networking and GPU engines when available.
+- Build and test the Windows and Ubuntu packages before publishing either asset.
+
 ## 0.8.1 · Lower background memory on Ubuntu
 
 - Load WebKitGTK only when the embedded dashboard opens. Tray startup and classic GTK sessions skip it.

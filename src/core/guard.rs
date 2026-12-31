@@ -242,6 +242,16 @@ impl Guard {
             format!("{} stalled", pct(f.psi[2])),
             format!("{} VRAM", pct(gpu)),
         ];
+        #[cfg(target_os = "windows")]
+        if let Some(cpu) = f.values[0] {
+            self.scores[1] = if cpu >= 95. {
+                75
+            } else if cpu >= 85. {
+                35
+            } else {
+                10
+            };
+        }
         self.score = *self.scores.iter().max().unwrap();
         self.focus = self.scores.iter().position(|s| *s == self.score).unwrap();
         if self
@@ -314,8 +324,18 @@ impl Guard {
             _ => format!("{} of dedicated graphics memory in use", pct(gpu)),
         };
         self.reason = reason;
+        #[cfg(target_os = "windows")]
+        {
+            self.reason = if self.focus == 1 {
+                format!("{} CPU usage", pct(f.values[0]))
+            } else {
+                format!("{} physical memory available", size(available))
+            };
+        }
         self.advice = if self.score < 30 {
-            if self.missing {
+            if self.missing
+                && (!cfg!(target_os = "windows") || free.is_none() || f.values[0].is_none())
+            {
                 "Some readings are missing. Check Hardware."
             } else {
                 "No action needed. Keep working."

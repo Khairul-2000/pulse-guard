@@ -120,6 +120,7 @@ const titles=['CPU','Memory','GPU','Storage','Network'],icons=['cpu','ram','gpu'
 const names={overview:'Overview',performance:'Performance',processes:'Processes',hardware:'Hardware',guard:'Guard',relief:'Memory relief',settings:'Settings',updates:'Updates'}
 let data,latest,series=/*history*/[],probes=[],view='overview',metric=0,period=60,paused=false,frozen=[],sort=4,reverse=false,query='',selected='',seq=0,last=0,charts=[],pos=0
 const native=location.protocol!=='http:'
+const windows=()=>data?.platform==='windows'
 function command(s){if(native)document.title='pg/'+(++seq)+'/'+s}
 const size=v=>{if(v==null)return '—';let i=0;while(v>=1024&&i<4){v/=1024;i++}return v.toFixed(i?1:0)+' '+['B','KiB','MiB','GiB','TiB'][i]}
 const rate=v=>v==null?'—':size(v)+'/s',pct=v=>v==null?'—':v.toFixed(1)+'%',temp=v=>v==null?'—':Math.round(v)+' °C'
@@ -128,7 +129,7 @@ function value(s){const m=/^([0-9.]+)(.*)$/.exec(s);return m?m[1]+'<small>'+m[2]
 const square=i=>'<span class="square" style="--color:'+colors[i]+'">'+icon(icons[i])+'</span>'
 const nav=k=>'<button class="nav" data-go="'+k+'" title="'+names[k]+'">'+icon(k)+'<span>'+names[k]+'</span>'+(k==='updates'&&data.update?'<i class="dot" style="color:var(--mint)"></i>':'')+'</button>'
 function menu(){
- $('#nav').innerHTML='<div class="eyebrow">Monitor</div>'+(native?['overview','performance','processes','hardware','guard']:['overview','performance']).map(nav).join('')+(native?'<hr><div class="eyebrow">Tools</div>'+nav('relief'):'')
+ $('#nav').innerHTML='<div class="eyebrow">Monitor</div>'+(native?['overview','performance','processes','hardware','guard']:windows()?['overview','performance','processes','guard']:['overview','performance']).map(nav).join('')+(native?'<hr><div class="eyebrow">Tools</div>'+nav('relief'):'')
  $('#bottom').innerHTML=(native?nav('updates')+nav('settings'):'')+'<hr><div class="version">'+({linux:'Linux',windows:'Windows',macos:'macOS'}[data.platform]||'Preview')+'<span>v'+esc(data.version)+'</span></div>'
 }
 function go(k){
@@ -218,7 +219,7 @@ function hero(i){
 }
 function health(){
  const g=data.guard,n=g.score,color=n>=70?'#ff848c':n>=30?'#ffbc73':colors[0],title=g.hot?'High temperature':n>=90?'Critical pressure':n>=70?'High slowdown risk':n>=50?'Watch usage':n>=30?'Elevated demand':'System healthy'
- return '<button class="card health hover" '+(view==='guard'?'data-native="guard"':'data-go="guard"')+'><div class="spread"><div class="flex"><span style="color:'+color+'">'+icon('guard')+'</span><h2>System health</h2></div><span class="arrow">'+icon('arrow')+'</span></div><div class="gauge"><svg viewBox="0 0 180 128"><path d="M23 116 A72 72 0 1 1 157 116" fill="none" stroke="#303c47" stroke-linecap="round" stroke-width="11"/><path d="M23 116 A72 72 0 1 1 157 116" pathLength="100" stroke="'+color+'" fill="none" stroke-width="11" stroke-linecap="round" stroke-dasharray="'+n+' 100"/></svg><div class="reading"><strong>'+n+'</strong><small>Risk / 100</small></div></div><div><h2 style="color:'+color+'">'+title+'</h2><p class="small">'+esc(g.advice)+'</p></div></button>'
+ return '<button class="card health hover" '+(view==='guard'&&native?'data-native="guard"':'data-go="guard"')+'><div class="spread"><div class="flex"><span style="color:'+color+'">'+icon('guard')+'</span><h2>System health</h2></div><span class="arrow">'+icon('arrow')+'</span></div><div class="gauge"><svg viewBox="0 0 180 128"><path d="M23 116 A72 72 0 1 1 157 116" fill="none" stroke="#303c47" stroke-linecap="round" stroke-width="11"/><path d="M23 116 A72 72 0 1 1 157 116" pathLength="100" stroke="'+color+'" fill="none" stroke-width="11" stroke-linecap="round" stroke-dasharray="'+n+' 100"/></svg><div class="reading"><strong>'+n+'</strong><small>Risk / 100</small></div></div><div><h2 style="color:'+color+'">'+title+'</h2><p class="small">'+esc(g.advice)+'</p></div></button>'
 }
 function thermals(full=false){
  const groups=['CPU','GPU'].map((k,i)=>[k,data.temps[i],probes.find(p=>p[0].startsWith(k)&&p[1]===data.temps[i])?.[2]??(i?80:85)])
@@ -239,11 +240,12 @@ function tasks(compact=false){
  const cells=['<span class="muted">'+p[0]+'</span>','','<div class="flex"><span class="app" style="--a:'+color+'">'+esc(name.slice(0,1).toUpperCase())+'</span><span class="ell">'+esc(name)+'</span></div>',pct(p[3]),size(p[4]),rate(p[5])]
  return '<tr data-id="'+id+'" class="'+(id===selected?'sel':'')+'">'+cols.map(c=>'<td>'+cells[c]+'</td>').join('')+'</tr>'
  }).join('')
- const table='<table><thead><tr>'+cols.map(k=>'<th>'+(compact?'':'<button data-sort="'+k+'">')+['PID','','Process','CPU','Memory','Disk I/O'][k]+(k===key?(!compact&&reverse?' ↑':' ↓'):'')+(compact?'':'</button>')+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>'
+ const table='<table><thead><tr>'+cols.map(k=>'<th>'+(compact?'':'<button data-sort="'+k+'">')+['PID','','Process','CPU','Memory',windows()?'I/O':'Disk I/O'][k]+(k===key?(!compact&&reverse?' ↑':' ↓'):'')+(compact?'':'</button>')+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>'
  if(compact)return '<section class="card compact"><div class="spread"><h2>Top processes</h2><button class="link" data-go="processes">View all '+icon('right')+'</button></div>'+table+'</section>'
  const picked=rows.find(p=>p[0]+'/'+p[1]===selected)
  if(!picked)selected=''
- return '<div class="spread" style="margin-bottom:12px"><span class="small">'+(picked?esc(picked[2])+' · PID '+picked[0]:rows.length+' processes')+'</span><button class="btn danger" data-native="end/'+selected+'" '+(!picked||paused?'disabled':'')+'>End task…</button></div>'+table+(!rows.length?'<p class="empty">No matching processes</p>':'')+'<div class="spread"><button class="btn" data-page="-20" '+(!pos?'disabled':'')+'>Previous</button><small>'+Math.min(rows.length,pos+1)+'–'+Math.min(rows.length,pos+20)+' of '+rows.length+'</small><button class="btn" data-page="20" '+(pos+20>=rows.length?'disabled':'')+'>Next</button></div>'
+ const action=native?'<button class="btn danger" data-native="end/'+selected+'" '+(!picked||paused?'disabled':'')+'>End task…</button>':'<span class="small">Read only · working set and total I/O</span>'
+ return '<div class="spread" style="margin-bottom:12px"><span class="small">'+(picked?esc(picked[2])+' · PID '+picked[0]:rows.length+' processes')+'</span>'+action+'</div>'+table+(!rows.length?'<p class="empty">No matching processes</p>':'')+'<div class="spread"><button class="btn" data-page="-20" '+(!pos?'disabled':'')+'>Previous</button><small>'+Math.min(rows.length,pos+1)+'–'+Math.min(rows.length,pos+20)+' of '+rows.length+'</small><button class="btn" data-page="20" '+(pos+20>=rows.length?'disabled':'')+'>Next</button></div>'
 }
 function performancePage(){
  const i=metric,j=idx[i],secondary=['','Swap used','VRAM used','Write','Upload'][i]
@@ -251,24 +253,28 @@ function performancePage(){
  const fact=(k,v)=>'<div class="fact"><small>'+esc(k)+'</small>'+esc(v||'—')+'</div>'
  const facts=native?labels.map((k,l)=>fact(k,data.stats[j][l])).join(''):i===1?fact('Physical memory',size(data.limits[0]))+fact('In use',size(data.charts[1][0])):''
  const plot=(name,v,second=false)=>'<div class="card detail"><div class="spread"><div class="flex">'+square(i)+'<h2>'+name+'</h2></div><div class="value">'+value(v)+'</div></div>'+chart(i,false,second)+'</div>'
- return '<div class="actions"><div class="segment">'+titles.slice(0,native?5:2).map((t,k)=>'<button class="'+(i===k?'active':'')+'" data-metric="'+k+'">'+t+'</button>').join('')+'</div></div><div class="small">'+esc(data.titles[j]||detail(i))+'</div>'+plot(i===3?'Read':i===4?'Download':titles[i]+' usage',i>=3?rate(data.charts[j][0]):pct(data.values[i]))+(facts?'<div class="card details">'+facts+'</div>':'')+(i&&native?plot(secondary,i<3?size(data.charts[j][1]):rate(data.charts[j][1]),true):'')+(!i&&data.cores.length?'<div class="card"><h2>Logical CPUs</h2><div class="cols temps">'+data.cores.map((v,k)=>'<div>CPU '+k+' · '+pct(v)+'<div class="track"><i style="width:'+(v||0)+'%;--color:var(--mint)"></i></div></div>').join('')+'</div></div>':'')+(native?'<button class="btn" data-native="classic/'+j+'">Inspect process history</button>':'')
+ return '<div class="actions"><div class="segment">'+titles.slice(0,native||windows()?5:2).map((t,k)=>'<button class="'+(i===k?'active':'')+'" data-metric="'+k+'">'+t+'</button>').join('')+'</div></div><div class="small">'+esc(data.titles[j]||detail(i))+'</div>'+plot(i===3?'Read':i===4?'Download':titles[i]+' usage',i>=3?rate(data.charts[j][0]):pct(data.values[i]))+(facts?'<div class="card details">'+facts+'</div>':'')+((i&&native)||(windows()&&i>=3)?plot(secondary,i<3?size(data.charts[j][1]):rate(data.charts[j][1]),true):'')+(!i&&data.cores.length?'<div class="card"><h2>Logical CPUs</h2><div class="cols temps">'+data.cores.map((v,k)=>'<div>CPU '+k+' · '+pct(v)+'<div class="track"><i style="width:'+(v||0)+'%;--color:var(--mint)"></i></div></div>').join('')+'</div></div>':'')+(native?'<button class="btn" data-native="classic/'+j+'">Inspect process history</button>':'')
+}
+function windowsStatus(){
+ const g=data.guard
+ return '<section class="card"><div class="flex">'+icon('guard')+'<h2>Pulse Guard for Windows</h2></div><p class="small">'+esc(data.devices)+'</p><br><h3>Memory outlook</h3><p>'+esc(g.trend)+'</p><br><p class="small">Monitoring continues when you close this tab. Use the tray icon to reopen or quit.</p></section>'
 }
 function render(reset=false){
  if(!data)return
  charts=[];controls()
  const page=$('#page')
  if(view==='overview'){
- page.innerHTML=native?'<div class="grid">'+hero(0)+health()+'</div><div class="metrics">'+[1,2,3,4].map(tile).join('')+'</div><div class="grid">'+tasks(true)+thermals()+'</div>':'<div class="card"><h2>'+esc(data.devices)+'</h2><div class="small">Read-only preview · processor and memory monitoring</div></div><div class="detail">'+hero(0)+'</div><div class="detail">'+hero(1)+'</div>'
+ page.innerHTML=native||windows()?'<div class="grid">'+hero(0)+health()+'</div><div class="metrics">'+[1,2,3,4].map(tile).join('')+'</div><div class="grid">'+tasks(true)+(native?thermals():windowsStatus())+'</div>':'<div class="card"><h2>'+esc(data.devices)+'</h2><div class="small">Read-only preview · processor and memory monitoring</div></div><div class="detail">'+hero(0)+'</div><div class="detail">'+hero(1)+'</div>'
  }else if(view==='performance')page.innerHTML=performancePage()
  else if(view==='processes'||view==='relief'){
  if(reset||!$('#rows')){
- page.innerHTML='<div class="spread"><input id="search" placeholder="Search by name or PID" aria-label="Search processes"><span class="small">'+(view==='relief'?'Largest processes first · memory may be shared':'Select a row to review a task')+'</span></div><section class="card wide" id="rows"></section>'
+ page.innerHTML='<div class="spread"><input id="search" placeholder="Search by name or PID" aria-label="Search processes"><span class="small">'+(view==='relief'?'Largest processes first · memory may be shared':windows()?'Search by name or PID':'Select a row to review a task')+'</span></div><section class="card wide" id="rows"></section>'
  $('#search').value=query;$('#search').oninput=e=>{query=e.target.value;pos=0;selected='';render()}
  }
  $('#rows').innerHTML=tasks()
  }else if(view==='guard'){
  const g=data.guard
- page.innerHTML='<div class="grid"><div class="card"><h2>Guard assessment</h2><div class="value">'+esc(g.reason)+'</div><p>'+esc(g.trend)+'</p><br><p class="small">'+esc(g.advice)+'</p><br><button class="btn" data-native="guard">'+(g.muted?'Alerts off':g.quiet?'Critical only':'Alerts on')+' · Manage alerts</button></div>'+health()+'</div><div class="card"><h2>Recent activity</h2>'+g.events.map(e=>'<div class="log">'+esc(e)+'</div>').join('')+'</div>'
+ page.innerHTML='<div class="grid"><div class="card"><h2>Guard assessment</h2><div class="value">'+esc(g.reason)+'</div><p>'+esc(g.trend)+'</p><br><p class="small">'+esc(g.advice)+'</p><br>'+(native?'<button class="btn" data-native="guard">'+(g.muted?'Alerts off':g.quiet?'Critical only':'Alerts on')+' · Manage alerts</button>':'<p class="small">Tray alerts monitor sustained CPU load and memory pressure. Missing counters are shown as —.</p>')+'</div>'+health()+'</div><div class="card"><h2>Recent activity</h2>'+g.events.map(e=>'<div class="log">'+esc(e)+'</div>').join('')+'</div>'
  }else if(view==='hardware')page.innerHTML=thermals(true)+'<div class="card"><h2>Device readings</h2><pre>'+esc(data.devices)+'</pre></div>'
  draw()
 }
@@ -301,7 +307,7 @@ window.receive=f=>{
 setInterval(()=>{if(Date.now()-last>6000&&last){$('#notice').textContent='Waiting for live data';$('#notice').hidden=false}},2000)
 command("ready")
 if(!native){
- async function poll(){try{const res=await fetch('sample',{cache:'no-store'});if(res.ok)window.receive(await res.json())}catch{if(!last)$('#loading').textContent='Could not connect to Pulse Guard.'}finally{setTimeout(poll,1000)}}
+ async function poll(){try{if(document.hidden&&data?.platform==="windows")return;const res=await fetch('sample',{cache:'no-store'});if(res.ok)window.receive(await res.json())}catch{if(!last)$('#loading').textContent='Could not connect to Pulse Guard.'}finally{setTimeout(poll,1000)}}
  poll()
 }
 </script></body></html>

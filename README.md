@@ -1,26 +1,32 @@
 # Pulse Guard
 
-**A Linux desktop monitor that warns about resource pressure and helps you investigate recent slowdowns.**
+**A desktop monitor for Ubuntu and Windows that warns about resource pressure and helps you investigate recent slowdowns.**
 
-[Download v0.8.1 beta](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.8.1) · [Report a bug](https://github.com/Khairul-2000/pulse-guard/issues/new/choose) · [Contribute](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
+[Download v0.9.0 beta](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.9.0) · [Report a bug](https://github.com/Khairul-2000/pulse-guard/issues/new/choose) · [Contribute](CONTRIBUTING.md) · [Release notes](CHANGELOG.md)
 
-Pulse Guard combines live resource graphs, five minutes of in-memory history and local desktop alerts. It uses Linux pressure measurements and short-term trends. It never closes a window automatically. Window review reads local X11 titles only when requested. No telemetry is uploaded.
+Pulse Guard combines live resource graphs, five minutes of in-memory history and local desktop alerts. It uses short-term trends and, on Linux, kernel pressure measurements. It never closes a window automatically. Window review reads local X11 titles only when requested. No telemetry is uploaded.
 
 ![CPU history and logical processor graphs in Pulse Guard](docs/performance.png)
 
-## Pulse Guard 0.8.1
+## Windows 0.9.0 beta
+
+[Windows x64 installer](https://github.com/Khairul-2000/pulse-guard/releases/download/v0.9.0/pulse-guard_0.9.0_windows_x64_setup.exe) · [Portable ZIP](https://github.com/Khairul-2000/pulse-guard/releases/download/v0.9.0/pulse-guard_0.9.0_windows_x64_portable.zip) · [SHA-256 checksums](https://github.com/Khairul-2000/pulse-guard/releases/download/v0.9.0/SHA256SUMS-Windows.txt)
+
+See the [Windows installation and testing guide](docs/windows.md) for the x64 installer, optional startup, background alerts and portable build. The beta is unsigned. The dashboard opens in your default browser. Windows process monitoring is read-only. GPU, disk and network readings depend on available counters.
+
+## Ubuntu dashboard
 
 Run `cargo run --locked --offline` to open the new live dashboard. Select a resource to explore its history, switch between 30 seconds, one minute and five minutes, or pause the display. On Ubuntu, the dashboard runs inside the desktop window. Settings, alerts, updates and task confirmation use GTK controls. Use **Dashboard** to return.
 
-On Windows and macOS, the preview opens in your default browser and shows CPU and memory only. macOS memory is estimated. These platforms have no installer yet. Use `--snapshot` for a one-time terminal report. See the [architecture and porting guide](docs/architecture.md).
+The macOS source preview opens in your default browser and shows CPU and estimated memory only. Use `--snapshot` for a one-time terminal report. See the [architecture and porting guide](docs/architecture.md).
 
-## Install on Ubuntu 24.04 LTS
+## Install the published 0.9.0 beta on Ubuntu 24.04 LTS
 
-This public beta targets **64-bit x86 Ubuntu desktop**. Download `pulse-guard_0.8.1_amd64.deb` and `SHA256SUMS` from the same [GitHub release](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.8.1). In the download directory, run
+This public beta targets **64-bit x86 Ubuntu desktop**. Download `pulse-guard_0.9.0_amd64.deb` and `SHA256SUMS` from the same [GitHub release](https://github.com/Khairul-2000/pulse-guard/releases/tag/v0.9.0). In the download directory, run
 
 ```sh
 sha256sum -c SHA256SUMS
-sudo apt install ./pulse-guard_0.8.1_amd64.deb
+sudo apt install ./pulse-guard_0.9.0_amd64.deb
 pulse-guard
 ```
 
@@ -30,7 +36,7 @@ Continue only if the checksum reports OK. The checksum checks file integrity. Th
 
 **Upgrading from 0.5.0** — Quit the old tray app and install this package once. Future versions can be installed from **Updates**. To uninstall, disable Start at login, quit and run `sudo apt remove pulse-guard`.
 
-**Upgrading from 0.6.x or 0.8.0** — Open **Updates → Check now**, install v0.8.1, approve the Ubuntu prompt and choose **Restart now**.
+**Upgrading from 0.6.x or 0.8.x** — Open **Updates → Check now**, install v0.9.0, approve the Ubuntu prompt and choose **Restart now**.
 
 ## Settings and custom rules
 
